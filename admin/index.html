@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="../assets/styles.css?v=20260822a" />
+<link rel="stylesheet" href="../assets/styles.css?v=20261210" />
 
 <style>
   /* Admin-specific styles */
@@ -32,7 +32,7 @@
     margin: 0;
     letter-spacing: -0.02em;
   }
-  .admin-bar h1 small { color: var(--muted); font-weight: 400; }
+  .admin-bar h1 small { color: #d6cfc5; font-weight: 400; }
   .admin-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
   .admin-btn {
     background: transparent;
@@ -588,8 +588,8 @@
           <a href="/llms.txt" target="_blank" rel="noopener">LLM reference file <span>↗</span></a>
           <a href="https://github.com/adeedaxguy/adnankhan-site" target="_blank" rel="noopener">GitHub repo <span>↗</span></a>
         </div>
-        <p class="ops-note"><strong>Deploy flow:</strong> edit, export/regenerate if needed, commit, push to <code>main</code>. Vercel auto-deploys the static site.</p>
-        <p class="ops-note"><strong>Environment checks:</strong> <code>ADMIN_SECRET</code> must match the admin passphrase for inbox/comment data. Also confirm <code>COMMENTS_ADMIN_TOKEN</code>, <code>KV_REST_API_URL</code>, <code>KV_REST_API_TOKEN</code>, <code>RESEND_API_KEY</code>, and <code>CONTACT_EMAIL</code>.</p>
+        <p class="ops-note"><strong>Deploy flow:</strong> commit and review the source, then deploy the live <code>lofts-studio-recovery</code> Cloudflare Worker with <code>wrangler.lofts.toml</code> and <code>--keep-vars</code>. Check the public domain after deployment.</p>
+        <p class="ops-note"><strong>Environment checks:</strong> Admin access uses a private Cloudflare login hash. The integration encryption key is separate. Confirm KV and mail connections before relying on live lead data; the dashboard reports a storage outage instead of showing incomplete counts.</p>
       </aside>
     </section>
 
@@ -731,6 +731,6 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="admin.js?v=20260621c" defer></script>
+<script src="admin.js?v=20261210" defer></script>
 </body>
 </html>

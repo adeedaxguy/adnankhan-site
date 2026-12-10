@@ -807,7 +807,17 @@ function renderResults(data) {
   }
 
   const route = deriveAuditRoute(checks);
-  currentAuditContext = { ...(currentAuditContext || {}), resultCategory: route.category, inquiryStarted: false };
+  currentAuditContext = {
+    ...(currentAuditContext || {}),
+    resultCategory: route.category,
+    topFindings: Object.values(checks || {})
+      .filter(check => !check.pass)
+      .sort((a, b) => ['critical', 'high', 'medium', 'low'].indexOf(a.impact) - ['critical', 'high', 'medium', 'low'].indexOf(b.impact))
+      .slice(0, 3)
+      .map(check => String(check.label || '').trim())
+      .filter(Boolean),
+    inquiryStarted: false
+  };
   const issueCopy = (critical + high) > 0
     ? `We found ${critical + high} high-impact item${critical + high === 1 ? '' : 's'} worth reviewing first.`
     : 'The obvious checks look healthy; the next gains usually come from offer clarity, proof, and page flow.';
@@ -826,11 +836,11 @@ function renderResults(data) {
     <div class="audit-cta-card">
       <div>
         <h3>Want the fix plan for ${esc(auditUrl.replace(/^https?:\/\//, ''))}?</h3>
-        <p>${esc(issueCopy)} Send the report to Lofts Studio and we will reply with the first three changes we would make to improve trust, clarity, and lead flow.</p>
+        <p>${esc(issueCopy)} Share the report context and we will reply with a relevant next step and a link to book a discussion.</p>
         <ul class="audit-cta-list">
-          <li>We review the report manually instead of sending a generic checklist.</li>
-          <li>You get a short, plain-English next-step note tied to this exact URL.</li>
-          <li>No newsletter sequence. This is a project enquiry, not a drip campaign.</li>
+          <li>We include the audit score and key findings in your enquiry.</li>
+          <li>You can choose a time in your own time zone if you want to discuss the work.</li>
+          <li>This is a project enquiry. Newsletter signup is separate.</li>
         </ul>
       </div>
       <form class="audit-cta-form" onsubmit="submitAuditFixPlan(event)">
@@ -838,7 +848,7 @@ function renderResults(data) {
         <input id="auditLeadEmail" name="email" type="email" autocomplete="email" placeholder="Email for the fix plan" required>
         <input id="auditLeadPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="Phone / WhatsApp (with country code)" aria-label="Phone or WhatsApp number" required>
         <textarea id="auditLeadNote" name="message" placeholder="What should we focus on first?"></textarea>
-        <button id="auditLeadBtn" type="submit">Send report for review →</button>
+        <button id="auditLeadBtn" type="submit">Ask about the fix plan →</button>
         <p id="auditLeadStatus" class="audit-cta-status" role="status"></p>
       </form>
     </div>`;
@@ -1093,7 +1103,10 @@ async function submitAuditFixPlan(event) {
       website: currentAuditData.url || '',
       score: String(currentAuditData.score ?? ''),
       grade: currentAuditData.grade || '',
-      message: note || 'Please review this audit and send the first three fixes.',
+      focus: currentAuditContext?.resultCategory === 'technical' ? 'Technical SEO audit' : currentAuditContext?.resultCategory === 'conversion' ? 'Conversion and landing page improvements' : 'Website audit and fix plan',
+      audit_id: currentAuditContext?.id || '',
+      result_category: currentAuditContext?.resultCategory || 'review',
+      message: `Automated website audit: score ${currentAuditData.score ?? 'unavailable'}; key findings: ${(currentAuditContext?.topFindings || []).join(', ') || 'see the report'}.${note ? ` Visitor note: ${note}` : ''}`,
       page_url: window.location.href,
       page_title: document.title,
       'cf-turnstile-response': verificationToken,
@@ -1108,12 +1121,18 @@ async function submitAuditFixPlan(event) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.success !== true) throw new Error(data.message || 'Submission failed');
 
+    trackAuditEvent('generate_lead', {
+      event_category: 'lead',
+      event_label: 'free-audit-report',
+      form_location: '/free-audit',
+      result_category: currentAuditContext?.resultCategory || 'review'
+    });
     trackAuditEvent('audit_service_inquiry_submitted', {
       audit_id: currentAuditContext?.id || 'audit',
       result_category: currentAuditContext?.resultCategory || 'review'
     });
     if (status) {
-      status.textContent = 'Sent. We will review the report and reply with the first fixes to discuss.';
+      status.textContent = 'Sent. Look out for a reply with a booking link to discuss the findings.';
       status.classList.add('show');
     }
     if (btn) btn.textContent = 'Report sent';
@@ -1129,7 +1148,7 @@ async function submitAuditFixPlan(event) {
         : 'Could not send right now. Please email hi@lofts.studio or try again in a minute.';
       status.classList.add('show');
     }
-    if (btn) { btn.disabled = false; btn.textContent = 'Send report for review →'; }
+    if (btn) { btn.disabled = false; btn.textContent = 'Ask about the fix plan →'; }
   }
 }
 

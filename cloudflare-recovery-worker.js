@@ -144,6 +144,7 @@ function withHeaders(response, pathname) {
   if (pathname.startsWith("/assets/") && response.ok) {
     headers.set("Cache-Control", "public, max-age=31536000, immutable");
   }
+  if (pathname.startsWith("/admin/")) headers.set("Cache-Control", "private, no-store");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -153,6 +154,7 @@ function withHeaders(response, pathname) {
 
 const ENV_KEYS = [
   "ADMIN_SECRET",
+  "ADMIN_LOGIN_HASH",
   "COMMENTS_ADMIN_TOKEN",
   "CONTACT_EMAIL",
   "CONTACT_EMAIL_BCC",
@@ -199,6 +201,7 @@ async function fetchStaticAsset(request, env) {
   for (const pathname of candidates) {
     const assetUrl = new URL(original);
     assetUrl.pathname = pathname;
+    if (pathname.startsWith("/admin/")) assetUrl.searchParams.set("lofts_admin_rev", "20261210");
     const response = await env.ASSETS.fetch(new Request(assetUrl, request));
     if (response.status !== 404) return response;
   }

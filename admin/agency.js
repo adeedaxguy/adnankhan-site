@@ -166,6 +166,20 @@ function realLeads() {
   return (agencyState.data?.leads || []).filter(lead => lead.source !== 'footer-newsletter' && !lead.isTest);
 }
 
+function periodLeads() {
+  const cutoff = rangeCutoff();
+  return realLeads().filter(lead => !cutoff || Number(lead._ts) >= cutoff);
+}
+
+function leadJourney(leads) {
+  return {
+    captured: leads.length,
+    accepted: leads.filter(lead => ['scheduled', 'sent'].includes(lead.automation?.steps?.[0]?.status)).length,
+    replied: leads.filter(lead => lead.automation?.status === 'replied' || (lead.activity || []).some(item => item.type === 'reply' && item.direction === 'inbound')).length,
+    booked: leads.filter(lead => lead.automation?.status === 'booked' || lead.automation?.bookingId || (lead.activity || []).some(item => item.type === 'booking' && item.status === 'confirmed')).length,
+  };
+}
+
 function rangeCutoff() {
   if (agencyState.range === 'all') return 0;
   return Date.now() - Number(agencyState.range) * 86400000;
@@ -209,16 +223,17 @@ function metricCard(label, value, detail, icon) {
 }
 
 function renderOverview() {
-  const metrics = aggregateCampaignMetrics();
-  const summary = agencyState.data.leadSummary;
-  const cpl = summary.leads ? metrics.cost / summary.leads : 0;
+  const leads = periodLeads();
+  const journey = leadJourney(leads);
+  const qualified = leads.filter(lead => ['qualified', 'proposal', 'won'].includes(lead.stage)).length;
+  const periodLabel = agencyState.range === 'all' ? 'All loaded history' : `Last ${agencyState.range} days`;
   document.getElementById('agency-kpis').innerHTML = [
-    metricCard('Spend', money(metrics.cost, 2), `${money(agencyState.data.project.monthlyBudget)} monthly budget`, 'circle-dollar-sign'),
-    metricCard('Clicks', formatNumber(metrics.clicks), `${percentage(metrics.impressions ? metrics.clicks / metrics.impressions * 100 : 0)} CTR`, 'mouse-pointer-click'),
-    metricCard('Real leads', formatNumber(summary.leads), `${summary.testLeads} tests excluded`, 'user-round-plus'),
-    metricCard('Cost per lead', money(cpl, 2), summary.leads ? 'Based on CRM leads' : 'Awaiting first lead', 'badge-dollar-sign'),
-    metricCard('Qualified', formatNumber(summary.qualified), `${summary.won} won`, 'badge-check'),
-    metricCard('Revenue', money(summary.revenue, 2), `${money(summary.pipelineValue, 2)} open pipeline`, 'banknote'),
+    metricCard('Real enquiries', formatNumber(journey.captured), `${periodLabel}; tests excluded`, 'user-round-plus'),
+    metricCard('Reply accepted', formatNumber(journey.accepted), 'Zoho sent or scheduled', 'mail-check'),
+    metricCard('Client replied', formatNumber(journey.replied), 'Inbound reply detected', 'messages-square'),
+    metricCard('Calls booked', formatNumber(journey.booked), 'Confirmed meeting in CRM', 'calendar-check'),
+    metricCard('Qualified', formatNumber(qualified), periodLabel, 'badge-check'),
+    metricCard('Open pipeline', money(leads.filter(lead => !['won', 'lost'].includes(lead.stage)).reduce((sum, lead) => sum + (Number(lead.value) || 0), 0), 2), periodLabel, 'banknote'),
   ].join('');
   renderChart();
   renderHealth();
@@ -261,12 +276,14 @@ function renderChart() {
 
 function renderHealth() {
   const project = agencyState.data.project;
+  const automation = project.automation || {};
+  const lifecycleReady = automation.config?.mode === 'active' && automation.readiness?.ready;
   const checks = [
-    { label: 'Campaign enabled', ok: project.campaigns.some(item => item.status === 'enabled'), detail: `${project.campaigns.length} total` },
-    { label: 'Form conversion', ok: project.tracking?.formConversion === 'verified', detail: project.tracking?.formConversion || 'missing' },
-    { label: 'GTM and event QA', ok: project.tracking?.gtm === 'verified', detail: project.tracking?.gtm || 'missing' },
-    { label: 'Lead delivery', ok: project.tracking?.emailDelivery === 'verified', detail: project.tracking?.emailDelivery || 'missing' },
-    { label: 'Google Ads reporting', ok: project.tracking?.googleAdsApi === 'verified', detail: project.tracking?.googleAdsApi === 'verified' ? `Synced ${relativeTime(project.googleAdsConnection?.lastSyncedAt)}` : project.tracking?.googleAdsApi === 'stale' ? 'Stale feed' : 'Snapshot mode' },
+    { label: 'CRM storage', ok: project.storageConnected, detail: project.storageConnected ? 'Responding' : 'Check KV' },
+    { label: 'Zoho Mail', ok: project.zohoMail?.connected, detail: project.zohoMail?.connected ? 'Authorised' : 'Not connected' },
+    { label: 'Google Calendar', ok: project.googleCalendar?.connected, detail: project.googleCalendar?.connected ? 'Authorised' : 'Not connected' },
+    { label: 'Lead automation', ok: lifecycleReady, detail: lifecycleReady ? 'Active and ready' : titleCase(automation.config?.mode || 'Review') },
+    { label: 'Google Ads feed', ok: project.tracking?.googleAdsApi === 'verified', detail: project.tracking?.googleAdsApi === 'verified' ? `Synced ${relativeTime(project.googleAdsConnection?.lastSyncedAt)}` : project.tracking?.googleAdsApi === 'stale' ? 'Stale feed' : 'No recent sync' },
   ];
   const score = Math.round(checks.filter(item => item.ok).length / checks.length * 100);
   document.getElementById('agency-health-panel').innerHTML = `<div class="agency-health-score"><div><p class="agency-eyebrow">System health</p><strong>${score}</strong></div><span>${checks.filter(item => item.ok).length}/${checks.length} ready</span></div><div class="agency-health-list">${checks.map(item => `<div class="agency-health-row ${item.ok ? 'good' : 'warn'}"><i data-lucide="${item.ok ? 'circle-check' : 'triangle-alert'}"></i><span>${escapeHtml(item.label)}</span><small>${escapeHtml(titleCase(item.detail))}</small></div>`).join('')}</div>`;
@@ -283,20 +300,26 @@ function renderCampaignTable(id, campaigns) {
 }
 
 function renderFunnel() {
-  const leads = realLeads();
+  const leads = periodLeads();
+  const journey = leadJourney(leads);
   const counts = {
-    Captured: agencyState.data.leadSummary.leads,
-    Contacted: leads.filter(item => ['contacted', 'qualified', 'proposal', 'won'].includes(item.stage)).length,
-    Qualified: leads.filter(item => ['qualified', 'proposal', 'won'].includes(item.stage)).length,
-    Proposal: leads.filter(item => ['proposal', 'won'].includes(item.stage)).length,
-    Won: leads.filter(item => item.stage === 'won').length,
+    Enquiries: journey.captured,
+    'Reply accepted': journey.accepted,
+    'Client replied': journey.replied,
+    'Call booked': journey.booked,
   };
-  const max = Math.max(1, counts.Captured);
+  const max = Math.max(1, counts.Enquiries);
   document.getElementById('agency-funnel').innerHTML = Object.entries(counts).map(([label, count]) => `<div class="agency-funnel-row"><span>${label}</span><div class="agency-funnel-track"><div class="agency-funnel-fill" style="width:${Math.max(count ? 4 : 0, count / max * 100)}%"></div></div><strong>${count}</strong></div>`).join('');
+  const period = agencyState.range === 'all' ? 'All loaded CRM records' : `Last ${agencyState.range} days · CRM records`;
+  setText('agency-funnel-period', `${period}${agencyState.data.leadData?.truncated ? ` · Latest ${agencyState.data.leadData.loaded} of ${agencyState.data.leadData.total} submissions loaded` : ''}`);
+  const sources = new Map();
+  for (const lead of leads) sources.set(lead.source || 'Unknown', (sources.get(lead.source || 'Unknown') || 0) + 1);
+  const topSources = [...sources].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  document.getElementById('agency-source-breakdown').innerHTML = `<span>Entry points</span>${topSources.length ? topSources.map(([source, count]) => `<div><small>${escapeHtml(source.replace(/[-_]/g, ' '))}</small><strong>${count}</strong></div>`).join('') : '<small>No enquiries in this period</small>'}`;
 }
 
 function renderRecentLeads() {
-  const leads = (agencyState.data.leads || []).filter(lead => lead.source !== 'footer-newsletter' && !lead.isTest).slice(0, 5);
+  const leads = periodLeads().slice(0, 5);
   document.getElementById('agency-recent-leads').innerHTML = leads.length ? leads.map(lead => `<button class="agency-activity-item" data-open-lead="${escapeHtml(lead.id)}"><span class="agency-avatar">${escapeHtml(initials(lead.name || lead.email))}</span><span><strong>${escapeHtml(lead.name || lead.email || 'Anonymous')}</strong><small>${escapeHtml(lead.utm_campaign || lead.source || 'Direct')}</small></span><time>${escapeHtml(relativeTime(lead._ts))}</time></button>`).join('') : '<div class="agency-empty">No real leads yet</div>';
   bindLeadOpeners();
 }
@@ -581,13 +604,13 @@ function renderSettings() {
   const automationReady = Boolean(automation.readiness?.ready);
   const connections = [
     ['Google Ads', adsReady, adsStale ? 'Reporting feed stale' : adsReady ? `Synced ${relativeTime(adsConnection?.lastSyncedAt)}` : 'Campaign reporting', 'megaphone', adsStale ? 'Stale' : adsReady ? 'Connected' : 'Pending'],
-    ['Google Tag Manager', project.tracking?.gtm === 'verified', 'Conversion events', 'tags'],
-    ['Lead forms', project.tracking?.formConversion === 'verified', 'Primary conversion', 'notebook-tabs'],
-    ['Lead notifications', project.tracking?.emailDelivery === 'verified', 'Inbound delivery', 'mail-check'],
+    ['Google Tag Manager', false, 'Event delivery needs a live test', 'tags', 'Needs QA'],
+    ['Lead forms', project.storageConnected, project.storageConnected ? 'CRM storage responds; submit test pending' : 'CRM storage unavailable', 'notebook-tabs', project.storageConnected ? 'Storage ready' : 'Blocked'],
+    ['Lead notifications', false, 'Delivery needs a live test', 'mail-check', 'Needs QA'],
     ['Zoho Mail', zoho.connected, zoho.connected ? zoho.fromEmail : 'CRM outbound email', 'send', zoho.connected ? 'Connected' : zoho.clientConfigured ? 'Authorise' : 'Pending'],
     ['Google Calendar', googleCalendar.connected, googleCalendar.connected ? googleCalendar.email : 'Second booking calendar', 'calendar-days', googleCalendar.connected ? 'Connected' : googleCalendar.clientConfigured ? 'Authorise' : 'Pending'],
     ['Lead lifecycle', automationReady && automationConfig.mode === 'active', automationConfig.mode === 'active' ? 'Automated follow-up and booking' : 'Review mode', 'workflow', automationConfig.mode === 'active' ? (automationReady ? 'Active' : 'Blocked') : titleCase(automationConfig.mode || 'Review')],
-    ['Agency CRM', true, 'KV lead pipeline', 'contact-round'],
+    ['Agency CRM', project.storageConnected, 'KV lead pipeline', 'contact-round'],
     ['Meta Ads', project.tracking?.metaAdsApi === 'verified', 'Future channel', 'megaphone'],
   ];
   document.getElementById('agency-connections').innerHTML = connections.map(([name, ready, detail, icon, label]) => `<article class="agency-connection"><span class="agency-connection-icon"><i data-lucide="${icon}"></i></span><span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small></span><span class="agency-chip ${ready ? 'green' : 'amber'}">${escapeHtml(label || (ready ? 'Connected' : 'Pending'))}</span></article>`).join('');

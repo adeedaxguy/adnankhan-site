@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/assets/styles.css?v=20260822a" />
+<link rel="stylesheet" href="/assets/styles.css?v=20261210" />
   <script>(function(){try{var m=localStorage.getItem('lofts-theme');document.documentElement.setAttribute('data-theme',m==='dark'?'dark':'light');}catch(e){}})();</script>
 <link rel="preload" href="/assets/fonts/libertinus-math-regular.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="/assets/typography.css" />
@@ -108,7 +108,7 @@
           <div class="agency-section-head">
             <div>
               <p class="agency-eyebrow">Live media</p>
-              <h2>Campaigns</h2>
+              <h2>Recorded campaigns</h2>
             </div>
             <button class="agency-text-btn" data-go-view="campaigns">View all <i data-lucide="arrow-right"></i></button>
           </div>
@@ -118,9 +118,10 @@
         <div class="agency-lower-grid">
           <section class="agency-surface">
             <div class="agency-section-head">
-              <div><p class="agency-eyebrow">Revenue path</p><h2>Lead funnel</h2></div>
+              <div><p class="agency-eyebrow">Enquiry to meeting</p><h2>Lead journey</h2><small id="agency-funnel-period"></small></div>
             </div>
             <div class="agency-funnel" id="agency-funnel"></div>
+            <div class="agency-source-breakdown" id="agency-source-breakdown"></div>
           </section>
           <section class="agency-surface">
             <div class="agency-section-head">
@@ -326,6 +327,6 @@
 
   <div class="agency-toast" id="agency-toast" role="status"></div>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  <script src="/admin/agency.js?v=20260925c"></script>
+  <script src="/admin/agency.js?v=20261210"></script>
 </body>
 </html>

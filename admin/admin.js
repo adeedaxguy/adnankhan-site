@@ -9,9 +9,6 @@
    - User replaces the file in repo + redeploys to publish
    ───────────────────────────────────────────────────────────── */
 
-// CONFIG — change this passphrase. It's client-side, so this is obscurity, not security.
-// To deploy with real auth, see the workflow notes in index.html.
-const ADMIN_PASSPHRASE = 'shipfaster';   // ⚠ change me
 const STORAGE_KEY = 'adnank-portfolio-admin-v1';
 const SESSION_KEY = 'adnank-portfolio-admin-unlocked';
 const SHARED_TOKEN_KEY = 'lofts-admin-token';
@@ -30,13 +27,27 @@ let adminOverview = {
 };
 
 // ── Auth ────────────────────────────────────────────────────────
-function adminLogin() {
+async function verifyAdminToken(token) {
+  const response = await fetch('/api/admin/data?action=verify', {
+    headers: { 'x-admin-token': token },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(response.status === 401 ? 'Wrong passphrase.' : 'Admin sign-in is unavailable right now.');
+}
+
+async function adminLogin() {
   const input = document.getElementById('passwordInput');
-  if (input.value === ADMIN_PASSPHRASE) {
-    sessionStorage.setItem(SESSION_KEY, '1');
-    sessionStorage.setItem(SHARED_TOKEN_KEY, ADMIN_PASSPHRASE);
+  const token = input.value.trim();
+  if (!token) return;
+  try {
+    await verifyAdminToken(token);
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.setItem(SHARED_TOKEN_KEY, token);
+    input.value = '';
+    document.getElementById('loginError').style.display = 'none';
     showApp();
-  } else {
+  } catch (error) {
+    document.getElementById('loginError').textContent = error.message;
     document.getElementById('loginError').style.display = 'block';
     input.value = '';
     input.focus();
@@ -55,6 +66,9 @@ document.addEventListener('click', e => {
 function logout() {
   sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SHARED_TOKEN_KEY);
+  sessionStorage.removeItem('ads-command-token');
+  sessionStorage.removeItem('lofts-inbox-session');
+  sessionStorage.removeItem('lofts-comments-admin-token');
   location.reload();
 }
 async function showApp() {
@@ -209,7 +223,7 @@ async function loadAdminOverview() {
 
   try {
     const res = await fetch('/api/admin/data?action=load&nocache=' + Date.now(), {
-      headers: { 'x-admin-token': ADMIN_PASSPHRASE },
+      headers: { 'x-admin-token': sessionStorage.getItem(SHARED_TOKEN_KEY) || '' },
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Admin data unavailable.');
@@ -307,7 +321,7 @@ async function moderateComment(type, slug, id) {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-admin-token': ADMIN_PASSPHRASE,
+        'x-admin-token': sessionStorage.getItem(SHARED_TOKEN_KEY) || '',
       },
       body: JSON.stringify({ type, slug, id }),
     });
@@ -477,13 +491,11 @@ window.resetLocal = resetLocal;
 window.loadAdminOverview = loadAdminOverview;
 window.moderateComment = moderateComment;
 
-// Auto-unlock if session is active
-if (sessionStorage.getItem(SESSION_KEY) === '1') {
-  sessionStorage.setItem(SHARED_TOKEN_KEY, ADMIN_PASSPHRASE);
-  document.getElementById('loginScreen').style.display = 'none';
-  document.getElementById('adminApp').style.display = 'block';
-  loadData().then(() => {
-    render();
-    loadAdminOverview();
+// Revalidate an existing session before revealing the admin workspace.
+sessionStorage.removeItem(SESSION_KEY);
+const savedAdminToken = sessionStorage.getItem(SHARED_TOKEN_KEY);
+if (savedAdminToken) {
+  verifyAdminToken(savedAdminToken).then(showApp).catch(() => {
+    sessionStorage.removeItem(SHARED_TOKEN_KEY);
   });
 }

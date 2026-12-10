@@ -256,6 +256,33 @@ test('a real project enquiry gets one tailored reply and a booking link', async 
   assert.equal(delivered.length, 1);
 });
 
+test('a stored enquiry retries its reply and owner alerts after Zoho reconnects', async () => {
+  const connection = hash('agency:zoho-mail').get('lofts-studio');
+  assert.ok(connection);
+  hash('agency:zoho-mail').delete('lofts-studio');
+  const notificationsBefore = notifications.length;
+  const repliesBefore = delivered.length;
+  try {
+    const response = await contactHandler(request({
+      name: 'Retry Founder', email: 'lead@acme.co', phone: '+44 20 7946 0958',
+      message: 'We need a Shopify conversion audit.', source: 'contact-form',
+      _submissionId: 'missing-mail-retry-1',
+    }, '198.51.100.76'));
+    assert.equal(response.status, 200);
+    assert.equal(hash('lofts:contact:outbox').has('missing-mail-retry-1'), true);
+    assert.equal(delivered.length, repliesBefore);
+    assert.equal(notifications.length, notificationsBefore);
+  } finally {
+    hash('agency:zoho-mail').set('lofts-studio', connection);
+  }
+  const { processPendingContacts } = await import('../api/contact.js');
+  const result = await processPendingContacts();
+  assert.equal(result.errors, 0);
+  assert.equal(hash('lofts:contact:outbox').has('missing-mail-retry-1'), false);
+  assert.equal(delivered.length, repliesBefore + 1);
+  assert.equal(notifications.slice(notificationsBefore).filter(message => message.content?.includes('Retry Founder')).length, 3);
+});
+
 test('queued work is recovered without repeating a delivered notification', async () => {
   const saved = lists.get('lofts:submissions').map(item => JSON.parse(item)).find(item => item._id === 'submission-2');
   hash('lofts:contact:outbox').set(saved._id, JSON.stringify({

@@ -106,24 +106,32 @@ async function notifyTeam(lead, subject, trackDelivery = true) {
     <table style="width:100%;border-collapse:collapse">${visible.map(([key, value]) => `<tr><td style="padding:8px 12px;background:#f4f0ea;font-weight:600;width:30%;vertical-align:top;border:1px solid #e0d8ce">${escapeHtml(key.charAt(0).toUpperCase() + key.slice(1))}</td><td style="padding:8px 12px;border:1px solid #e0d8ce;vertical-align:top">${escapeHtml(value)}</td></tr>`).join('')}</table>
     <p style="margin:20px 0 0;font-size:12px;color:#777">Stored in Ads Command before this notification was sent.</p>
   </div>`;
-  await Promise.all(NOTIFICATION_RECIPIENTS.map(async toAddress => {
+  const statuses = await Promise.all(NOTIFICATION_RECIPIENTS.map(async toAddress => {
     if (!trackDelivery) {
       try { await sendZohoEmail(lead._projectId, { toAddress, subject, htmlContent: html, content: text }); } catch { /* The lead remains saved in the CRM. */ }
-      return;
+      return true;
     }
     const statusKey = `lofts:contact:delivery:${lead._id}`;
     const field = `notification:${toAddress}`;
     const status = await kvCmd('HGET', statusKey, field);
-    if (['sent', 'sending', 'needs-review'].includes(status)) return;
+    if (['sent', 'sending', 'needs-review'].includes(status)) return true;
     await kvCmd('HSET', statusKey, field, 'sending');
     try {
       await sendZohoEmail(lead._projectId, { toAddress, subject, htmlContent: html, content: text });
       await kvCmd('HSET', statusKey, field, 'sent');
-    } catch {
+      return true;
+    } catch (error) {
+      if (['not_connected', 'client_missing', 'not_configured', 'reauthorization_required', 'token_exchange'].includes(error?.code)) {
+        // No delivery was attempted; keep this item eligible for the next recovery run.
+        await kvCmd('HDEL', statusKey, field);
+        return false;
+      }
       // An ambiguous provider failure must not produce a duplicate owner email.
       await kvCmd('HSET', statusKey, field, 'needs-review');
+      return true;
     }
   }));
+  return statuses.every(Boolean);
 }
 
 async function forwardToGrowthOs(lead) {
@@ -174,6 +182,7 @@ async function processContactWork(submissionId) {
         const sequence = await enrollLeadAutomation(lead, origin, { deferFirstReply: true });
         const reply = await sendInboundReply(sequence);
         await kvCmd('HSET', `lofts:contact:delivery:${submissionId}`, 'reply', reply.status);
+        return reply;
       })());
       tasks.push((async () => {
         const result = await forwardToGrowthOs(lead);
@@ -181,7 +190,10 @@ async function processContactWork(submissionId) {
       })());
     }
     const results = await Promise.allSettled(tasks);
-    if (results.every(result => result.status === 'fulfilled')) {
+    const teamReady = results[0]?.status === 'fulfilled' && results[0].value === true;
+    const replyReady = lead.source === 'footer-newsletter'
+      || (results[1]?.status === 'fulfilled' && results[1].value?.status !== 'delayed');
+    if (teamReady && replyReady) {
       await kvCmd('HDEL', OUTBOX_KEY, submissionId);
     } else {
       console.warn('Contact follow-up remains queued for retry:', submissionId);

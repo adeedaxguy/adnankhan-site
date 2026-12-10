@@ -1,10 +1,10 @@
-// Vercel Edge Function — Admin data endpoint
-// Returns submissions + chat logs from Vercel KV
-// Protected by ADMIN_SECRET env var (set same as your passphrase)
+// Admin data endpoint for the live Worker and the Vercel Edge runtime.
+// Returns submissions and chat logs from the shared Redis KV store.
+// Protected by the Cloudflare admin login secret, separate from integration keys.
+import { verifyAdminPassphrase } from '../_lib/admin-auth.js';
 
 export const config = { runtime: 'edge' };
 
-const ADMIN_SECRET = process.env.ADMIN_SECRET;
 const KV_URL       = process.env.KV_REST_API_URL;
 const KV_TOKEN     = process.env.KV_REST_API_TOKEN;
 
@@ -86,9 +86,12 @@ async function mutateComment(slug, id, mutate) {
 
 export default async function handler(req) {
   const url = new URL(req.url);
-  const token = req.headers.get('x-admin-token') || url.searchParams.get('token');
+  const token = req.headers.get('x-admin-token');
 
-  if (!ADMIN_SECRET || token !== ADMIN_SECRET) {
+  let authenticated = false;
+  try { authenticated = await verifyAdminPassphrase(token); }
+  catch { return new Response(JSON.stringify({ error: 'Admin sign-in is temporarily unavailable.' }), { status: 503, headers: { 'content-type': 'application/json', 'Cache-Control': 'no-store' } }); }
+  if (!authenticated) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,
       headers: { 'content-type': 'application/json' },
@@ -96,6 +99,22 @@ export default async function handler(req) {
   }
 
   const action = url.searchParams.get('action') || 'load';
+
+  if (action === 'verify' && req.method === 'GET') {
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  let storageReady = false;
+  try { storageReady = (await kvCmd('PING')) === 'PONG'; } catch { /* Surface the outage below. */ }
+  if (!storageReady) {
+    return new Response(JSON.stringify({ error: 'CRM storage is unavailable. Enquiries and automation need reconnection.' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  }
 
   if (action === 'load') {
     const [submissions, chats, comments, subCount, chatCount] = await Promise.all([

@@ -11,6 +11,7 @@ import {
   getGoogleCalendarStatus,
   saveGoogleCalendarClient,
 } from '../_lib/google-calendar.js';
+import { verifyAdminPassphrase } from '../_lib/admin-auth.js';
 import {
   buildCrmEmail,
   controlSequence,
@@ -62,9 +63,9 @@ const LOFTS_PROJECT = {
   landingPage: 'https://lofts.studio/services/landing-page-sprint.html',
   primaryConversion: 'Submit lead form',
   tracking: {
-    formConversion: 'verified',
-    emailDelivery: 'verified',
-    gtm: 'verified',
+    formConversion: 'configured',
+    emailDelivery: 'needs_qa',
+    gtm: 'configured',
     googleAdsApi: 'not_connected',
     metaAdsApi: 'not_connected',
   },
@@ -346,11 +347,18 @@ function jsonResponse(body, status = 200) {
 export default async function handler(req) {
   const url = new URL(req.url);
   const token = req.headers.get('x-admin-token');
-  if (!ADMIN_SECRET || token !== ADMIN_SECRET) return jsonResponse({ error: 'Unauthorized' }, 401);
+  let authenticated = false;
+  try { authenticated = await verifyAdminPassphrase(token); }
+  catch { return jsonResponse({ error: 'Admin sign-in is temporarily unavailable.' }, 503); }
+  if (!authenticated) return jsonResponse({ error: 'Unauthorized' }, 401);
+
+  const storagePing = await kvCmd('PING').catch(() => null);
+  if (storagePing !== 'PONG') return jsonResponse({ error: 'CRM storage is unavailable. Enquiries and automation need reconnection.' }, 503);
 
   const action = url.searchParams.get('action') || 'load';
 
   if (action === 'load') {
+    const submissionCount = await kvCmd('LLEN', 'lofts:submissions');
     const projects = await getProjects();
     const selectedId = url.searchParams.get('project') || projects[0]?.id;
     const selected = projects.find(project => project.id === selectedId) || projects[0];
@@ -377,6 +385,7 @@ export default async function handler(req) {
     const adsStatus = adsConnection?.lastSyncedAt ? (adsAge <= 27 * 60 * 60 * 1000 ? 'verified' : 'stale') : 'not_connected';
     const selectedProject = {
       ...selected,
+      storageConnected: storagePing === 'PONG',
       tracking: { ...selected.tracking, googleAdsApi: adsStatus },
       googleAdsConnection: adsConnection ? { ...adsConnection, status: adsStatus, ageHours: adsAge / 3600000 } : null,
       zohoMail,
@@ -394,6 +403,12 @@ export default async function handler(req) {
       project: selectedProject,
       leads: selectedLeads,
       leadSummary: selectedSet?.summary || leadSummary([]),
+      leadData: {
+        loaded: selectedSet?.leads?.length || 0,
+        total: selected.id === LOFTS_PROJECT.id ? Number(submissionCount) || 0 : selectedSet?.leads?.length || 0,
+        truncated: selected.id === LOFTS_PROJECT.id && Number(submissionCount) > (selectedSet?.leads?.length || 0),
+        storageConnected: storagePing === 'PONG',
+      },
       campaignSnapshots: snapshots,
       googleAdsKeywordMetrics: keywordMetrics,
       stages: STAGES,

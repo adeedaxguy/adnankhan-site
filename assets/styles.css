@@ -9299,7 +9299,7 @@ html[data-theme="dark"] .diagnostic-related-links a {
   display: grid;
   gap: 0.45rem;
   color: inherit;
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   font-weight: 600;
 }
 .agency-auth-box input,
@@ -9307,7 +9307,7 @@ html[data-theme="dark"] .diagnostic-related-links a {
 .agency-form-grid select,
 .agency-modal > form > label select {
   width: 100%;
-  min-height: 42px;
+  min-height: 44px;
   border: 1px solid var(--ac-line-strong);
   border-radius: 6px;
   padding: 0.65rem 0.75rem;
@@ -9333,7 +9333,7 @@ html[data-theme="dark"] .diagnostic-related-links a {
   margin: 0 0 0.35rem;
   color: var(--ac-muted);
   font-family:var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -9581,10 +9581,15 @@ html[data-theme="dark"] .diagnostic-related-links a {
 .agency-chip.gray { background: #edf0ef; color: #606966; }
 .agency-lower-grid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 1rem; margin-top: 1.35rem; }
 .agency-funnel { display: grid; gap: 0.8rem; }
-.agency-funnel-row { display: grid; grid-template-columns: 82px minmax(0,1fr) 42px; align-items: center; gap: 0.7rem; font-size: 0.72rem; }
+.agency-funnel-row { display: grid; grid-template-columns: 100px minmax(0,1fr) 42px; align-items: center; gap: 0.7rem; font-size: 0.85rem; }
 .agency-funnel-track { height: 10px; overflow: hidden; border-radius: 3px; background: #edf0ef; }
 .agency-funnel-fill { height: 100%; min-width: 2px; background: var(--ac-green); }
 .agency-funnel-row strong { text-align: right; font-family:var(--font-mono); }
+.agency-source-breakdown { display: grid; gap: 0.5rem; margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--ac-line); }
+.agency-source-breakdown > span { color: var(--ac-muted); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.agency-source-breakdown > div { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.85rem; }
+.agency-source-breakdown small { color: var(--ac-muted); font-size: 0.8rem; text-transform: capitalize; }
+.agency-source-breakdown strong { font-family: var(--font-mono); }
 .agency-activity-list { display: grid; gap: 0; }
 .agency-activity-item { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: center; gap: 0.7rem; width: 100%; min-height: 54px; padding: 0; border: 0; border-bottom: 1px solid var(--ac-line); background: transparent; color: var(--ac-ink); text-align: left; }
 .agency-activity-item:last-child { border-bottom: 0; }
@@ -9814,11 +9819,10 @@ html[data-theme="dark"] .diagnostic-related-links a {
   .agency-project-select-wrap,
   .agency-sidebar-footer,
   .agency-nav-item[data-view="research"],
-  .agency-nav-item[data-view="reports"],
-  .agency-nav-item[data-view="settings"] { display: none; }
-  .agency-nav { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0.2rem; }
-  .agency-nav-item { display: grid; min-height: 52px; align-content: center; justify-items: center; gap: 0.15rem; padding: 0.2rem; font-size: 0.58rem; }
-  .agency-nav-item span { display: block; max-width: 100%; overflow: hidden; font-size: 0.52rem; line-height: 1; text-overflow: ellipsis; white-space: nowrap; }
+  .agency-nav-item[data-view="reports"] { display: none; }
+  .agency-nav { display: flex; gap: 0.2rem; overflow-x: auto; scrollbar-width: thin; }
+  .agency-nav-item { display: grid; flex: 0 0 76px; min-height: 52px; align-content: center; justify-items: center; gap: 0.15rem; padding: 0.2rem; font-size: 0.75rem; }
+  .agency-nav-item span { display: block; max-width: 100%; overflow: hidden; font-size: 0.7rem; line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
   .agency-main { overflow: visible; }
   .agency-topbar { min-height: 70px; padding: 0.75rem; }
   .agency-title-line h1 { font-size: 1.1rem; }
