@@ -14,13 +14,17 @@
 <meta property="og:url" content="https://lofts.studio/blog/seo-compatibility-checker.html" />
 <meta property="og:title" content="SEO Compatibility Checker: Test Pages Before Launch" />
 <meta property="og:description" content="SEO compatibility checker guide for testing indexability, titles, schema, answer clarity, internal links, trust, mobile UX, and conversion paths." />
-<meta property="og:image" content="https://lofts.studio/assets/og.jpg?v=2" />
+<meta property="og:image" content="https://lofts.studio/assets/blog/seo-compatibility-checker.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="675" />
+<meta property="og:image:alt" content="SEO compatibility checker illustration by Lofts Studio" />
 <meta property="article:published_time" content="2026-07-11T09:00:00Z" />
+<meta property="article:modified_time" content="2026-12-11T09:00:00Z" />
 <meta property="article:author" content="Adnan K." />
 <meta property="article:section" content="SEO" />
 <meta property="article:tag" content="seo compatibility checker, SEO and AEO compatibility" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:image" content="https://lofts.studio/assets/og.jpg?v=2" />
+<meta name="twitter:image" content="https://lofts.studio/assets/blog/seo-compatibility-checker.png" />
 <link rel="icon" href="/favicon.ico" sizes="any" /><link rel="icon" href="/favicon.svg" type="image/svg+xml" /><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" /><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <meta name="theme-color" content="#F4F0EA" />
@@ -30,9 +34,9 @@
   "@type": "Article",
   "headline": "SEO Compatibility Checker: Test Pages Before Launch",
   "description": "SEO compatibility checker guide for testing indexability, titles, schema, answer clarity, internal links, trust, mobile UX, and conversion paths.",
-  "image": "https://lofts.studio/assets/og.jpg?v=2",
+  "image": "https://lofts.studio/assets/blog/seo-compatibility-checker.png",
   "datePublished": "2026-07-11T09:00:00Z",
-  "dateModified": "2026-07-11T09:00:00Z",
+  "dateModified": "2026-12-11T09:00:00Z",
   "author": {
     "@type": "Person",
     "name": "Adnan K.",
@@ -107,23 +111,26 @@
   ]
 }</script>
 <style>
-  .post-prose { max-width: 720px; margin: 0 auto; }
+  .container.post-prose { max-width: 800px; margin-inline: auto; }
+  .post-prose .h-display { max-width: 100%; }
   .post-prose h2 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.4vw, 1.9rem); letter-spacing: -0.035em; font-weight: 600; margin: 3.5rem 0 1rem; line-height: 1.15; }
   .post-prose h3 { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em; font-weight: 600; margin: 2.5rem 0 0.75rem; }
   .post-prose p { color: var(--ink-soft); font-size: 1.075rem; line-height: 1.78; margin: 0 0 1.25rem; }
   .post-prose p strong { color: var(--ink); }
   .post-prose ul, .post-prose ol { padding-left: 1.5rem; margin: 0 0 1.5rem; color: var(--ink-soft); }
   .post-prose li { margin-bottom: 0.55rem; font-size: 1.04rem; line-height: 1.7; }
-  .post-prose a { color: var(--accent); border-bottom: 1px solid rgba(0,64,255,0.3); }
-  .post-prose a:hover { border-bottom-color: var(--accent); }
-  .post-prose a.btn { color: var(--bg); border-bottom: 0; }
+  .post-prose a:not(.btn) { color: var(--accent); border-bottom: 1px solid currentColor; }
+  .post-prose a.btn { border-bottom: 0; }
+  .post-prose a.btn-primary { color: var(--bg); }
+  .post-prose a.btn-ghost { color: var(--ink); }
+  .post-prose a.btn-ghost:hover { color: var(--bg); }
   .post-table-wrap { width: min(100vw - 2rem, 860px); margin: 2rem 0 2rem 50%; transform: translateX(-50%); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
   .post-prose table { width: 100%; border-collapse: collapse; min-width: 680px; font-family: var(--font-sans); font-size: 0.94rem; }
   .post-prose th, .post-prose td { padding: 0.95rem 1rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
   .post-prose th { color: var(--ink); font-weight: 650; background: var(--bg-soft); }
   .post-prose tr:last-child td { border-bottom: 0; }
   .post-prose hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
-  .post-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 1.25rem 1.5rem; margin: 2rem 0; border-radius: 0 var(--r-md) var(--r-md) 0; }
+  .post-callout { background: var(--accent-soft); border: 1px solid var(--line); padding: 1.25rem 1.5rem; margin: 2rem 0; border-radius: var(--r-md); }
   .post-callout p { margin: 0; color: var(--ink); font-size: 1rem; }
 </style>
 <script>(function(){try{var m=localStorage.getItem('lofts-theme');document.documentElement.setAttribute('data-theme',m==='dark'?'dark':'light');}catch(e){}})();</script>
@@ -218,12 +225,17 @@
       <span style="color: var(--ink);">SEO Compatibility Checker: Test Pages Before Launch</span>
     </nav>
     <div style="display: flex; gap: 8px; margin-bottom: 1.25rem;"><span class="tag-pill">SEO</span></div>
-    <h1 class="h-display" style="font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.08;">SEO Compatibility Checker: Test Pages Before Launch</h1>
+    <h1 class="h-display" style="max-width: 100% !important; font-size: clamp(2rem, 4.5vw, 3.35rem); line-height: 1.08;">SEO Compatibility Checker: Test Pages Before Launch</h1>
+    <p style="margin: 1.35rem 0 0; color: var(--ink); font-size: 1.1rem; line-height: 1.6;">Check whether a page can be indexed, understood, trusted, and used on a phone before you publish it. Fix access problems first; then review the answer, proof, and next action.</p>
+    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.3rem;">
+      <a class="btn btn-primary" href="/tools/seo-aeo-checker.html">Run the page checker &rarr;</a>
+      <a class="btn btn-ghost" href="/free-audit">Get a full website report</a>
+    </div>
     <div style="display: flex; align-items: center; gap: 1rem; margin-top: 2rem; padding: 1.25rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);">
       <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700;">AK</div>
-      <div><div style="font-weight: 600;">Adnan K.</div><div style="font-size: 0.85rem; color: var(--muted);"><time datetime="2026-07-11">July 11, 2026</time> · 12 min read</div></div>
+      <div><div style="font-weight: 600;">Adnan K.</div><div style="font-size: 0.85rem; color: var(--muted);">Published <time datetime="2026-07-11">July 11, 2026</time> · Updated <time datetime="2026-12-11">December 11, 2026</time></div></div>
     </div>
-    <img class="post-hero-img" src="/assets/og.jpg?v=2" alt="SEO Compatibility Checker: What to Test Before Publishing" width="1200" height="675" style="margin-top: 2rem;" />
+    <img class="post-hero-img" src="/assets/blog/seo-compatibility-checker.png" alt="Illustration of page checks for an SEO compatibility review" width="1200" height="675" decoding="async" style="margin-top: 2rem;" />
   </div>
 </section>
 <section style="padding: 0 0 4rem;">

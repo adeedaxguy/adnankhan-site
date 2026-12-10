@@ -34,12 +34,19 @@ BRAND_NAME = "Lofts Studio"
 BRAND_TAGLINE = "Senior web engineering for founders."
 FOUNDERS = "Adnan & Irfan Khan"
 
+# The active Worker owns redirect destinations. Keep generated discovery surfaces
+# from advertising URLs that the Worker sends elsewhere.
+WORKER_REDIRECTED_BLOG_PATHS = set(re.findall(
+    r'\["(/blog/[^"]+\.html)",\s*"[^"]+"\]',
+    (ROOT / "cloudflare-recovery-worker.js").read_text(),
+))
+
 EXCLUDED_PUBLIC_BLOG_SLUGS = {
     "landing-page-design-cost",
     "pricing-page-design",
     "shopify-developer-freelance-rates",
     "small-business-website-cost-2026",
-}
+} | {Path(path).stem for path in WORKER_REDIRECTED_BLOG_PATHS}
 
 BLOG_DIR = ROOT / "blog"
 SERVICES_DIR = ROOT / "services"
@@ -2131,7 +2138,7 @@ SITEMAP_EXCLUDED_PATHS = {
     "/blog/small-business-website-cost-2026.html",
     "/blog/post",
     "/unsubscribe",
-}
+} | WORKER_REDIRECTED_BLOG_PATHS
 
 # Service templates per location — currently we generate one master page per location
 # that lists Shopify + WooCommerce + WordPress capability for that market.
