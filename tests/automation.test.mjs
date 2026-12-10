@@ -30,6 +30,8 @@ let googleCalendarResponseKey = 'primary';
 let failZohoEvent = false;
 let failGoogleDelete = false;
 let failGoogleInvite = false;
+let failGoogleCreateRateLimit = false;
+let failGoogleInviteRateLimit = false;
 let delayGoogleMeet = false;
 let failZohoFreebusy = false;
 let failZohoBookingAlert = false;
@@ -140,15 +142,20 @@ globalThis.fetch = async (input, init = {}) => {
     return Response.json({ calendars: { [googleCalendarResponseKey]: { busy: googleBusyStart ? [{ start: googleBusyStart, end: new Date(new Date(googleBusyStart).getTime() + 1800000).toISOString() }] : [] } } });
   }
   if (url === 'https://www.googleapis.com/calendar/v3/calendars/primary/events?conferenceDataVersion=1' && init.method === 'POST') {
+    if (failGoogleCreateRateLimit) return Response.json({ error: { errors: [{ reason: 'rateLimitExceeded' }], message: 'Rate Limit Exceeded' } }, { status: 403 });
     const event = JSON.parse(init.body);
     googleCalendarEvents.push(event);
     return Response.json({ id: event.id, htmlLink: `https://calendar.google.com/event/${event.id}`,
       ...(delayGoogleMeet ? { conferenceData: { createRequest: { status: { statusCode: 'pending' } } } } : { hangoutLink: 'https://meet.google.com/abc-defg-hij' }) });
   }
   if (url.startsWith('https://www.googleapis.com/calendar/v3/calendars/primary/events/') && init.method === undefined) {
+    if (!googleCalendarEvents.some(event => event.id === url.split('/').at(-1))) {
+      return Response.json({ error: { message: 'Not Found' } }, { status: 404 });
+    }
     return Response.json({ id: url.split('/').at(-1), hangoutLink: 'https://meet.google.com/abc-defg-hij' });
   }
   if (url.startsWith('https://www.googleapis.com/calendar/v3/calendars/primary/events/') && url.endsWith('?sendUpdates=all') && init.method === 'PATCH') {
+    if (failGoogleInviteRateLimit) return Response.json({ error: { errors: [{ reason: 'rateLimitExceeded' }], message: 'Rate Limit Exceeded' } }, { status: 429 });
     if (failGoogleInvite) return Response.json({ error: { message: 'Google could not send invitations.' } }, { status: 503 });
     googleCalendarInvites.push({ eventId: url.split('/').at(-1).split('?')[0], ...JSON.parse(init.body) });
     return Response.json({ id: url.split('/').at(-1).split('?')[0], htmlLink: `https://calendar.google.com/event/${url.split('/').at(-1).split('?')[0]}` });
@@ -627,6 +634,55 @@ test('a failed Google invitation never confirms a call and keeps an uncertain sl
   }
   assert.ok(!(await automation.getAvailableSlots(token)).slots.includes(availability.slots[0]));
   assert.equal((await automation.getSequence('lofts-studio', 'lead-partial')).bookingId, undefined);
+});
+
+test('a Google rate limit reserves the slot and the scheduled retry sends the invitation', async () => {
+  await automation.enrollLeadAutomation({
+    _id: 'lead-calendar-limited', _projectId: 'lofts-studio', name: 'Limited Lead',
+    email: 'limited@prospect.co', phone: '+1 202 555 0180',
+  });
+  const token = await automation.signAutomationToken({ a: 'book', p: 'lofts-studio', l: 'lead-calendar-limited', exp: Date.now() + 30 * 86400000 });
+  const availability = await automation.getAvailableSlots(token);
+  const start = availability.slots[0];
+  failGoogleCreateRateLimit = true;
+  let requested;
+  try { requested = await automation.createBooking(token, { start }); }
+  finally { failGoogleCreateRateLimit = false; }
+  assert.equal(requested.booking.status, 'requested');
+  assert.match(requested.warning, /reserved/i);
+  assert.equal((await automation.getAvailableSlots(token)).booking.id, requested.booking.id);
+  const record = JSON.parse(hash('agency:bookings').get(requested.booking.id));
+  record.nextRetryAt = Date.now() - 1;
+  hash('agency:bookings').set(record.id, JSON.stringify(record));
+  const beforeInvites = googleCalendarInvites.length;
+  await automation.processDueAutomations('lofts-studio');
+  const confirmed = (await automation.getAvailableSlots(token)).booking;
+  assert.equal(confirmed.status, 'confirmed');
+  assert.match(confirmed.meetUrl, /^https:\/\/meet\.google\.com\//);
+  assert.equal(googleCalendarInvites.length, beforeInvites + 1);
+  assert.equal((await automation.getSequence('lofts-studio', 'lead-calendar-limited')).status, 'booked');
+});
+
+test('a rate limit after event creation reuses that event on retry', async () => {
+  await automation.enrollLeadAutomation({
+    _id: 'lead-invite-limited', _projectId: 'lofts-studio', name: 'Invite Limited',
+    email: 'invite-limited@prospect.co', phone: '+1 202 555 0181',
+  });
+  const token = await automation.signAutomationToken({ a: 'book', p: 'lofts-studio', l: 'lead-invite-limited', exp: Date.now() + 30 * 86400000 });
+  const availability = await automation.getAvailableSlots(token);
+  const beforeEvents = googleCalendarEvents.length;
+  failGoogleInviteRateLimit = true;
+  let requested;
+  try { requested = await automation.createBooking(token, { start: availability.slots[0] }); }
+  finally { failGoogleInviteRateLimit = false; }
+  assert.equal(requested.booking.status, 'requested');
+  assert.equal(googleCalendarEvents.length, beforeEvents + 1);
+  const record = JSON.parse(hash('agency:bookings').get(requested.booking.id));
+  record.nextRetryAt = Date.now() - 1;
+  hash('agency:bookings').set(record.id, JSON.stringify(record));
+  await automation.processDueAutomations('lofts-studio');
+  assert.equal(googleCalendarEvents.length, beforeEvents + 1);
+  assert.equal((await automation.getAvailableSlots(token)).booking.status, 'confirmed');
 });
 
 test('changing the Google account invalidates the old calendar connection', async () => {

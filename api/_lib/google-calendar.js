@@ -217,7 +217,14 @@ async function calendarRequest(projectId, path, init = {}) {
     response = await request(connection.accessToken);
   }
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw serviceError('google_calendar_failed', payload.error?.message || 'Google Calendar is temporarily unavailable.');
+  if (!response.ok) {
+    const reason = payload.error?.errors?.[0]?.reason || '';
+    const message = payload.error?.message || '';
+    const limited = response.status === 429 || ((response.status === 403) && /rateLimitExceeded|userRateLimitExceeded/i.test(`${reason} ${message}`));
+    const error = serviceError(limited ? 'calendar_rate_limited' : response.status === 404 ? 'calendar_not_found' : 'google_calendar_failed',
+      limited ? 'Google Calendar is busy. Your selected time is reserved while we confirm the invitation.' : message || 'Google Calendar is temporarily unavailable.');
+    throw error;
+  }
   return payload;
 }
 
@@ -234,10 +241,15 @@ export async function googleBusyIntervals(projectId, from, to) {
     .filter(item => Number.isFinite(item.start) && Number.isFinite(item.end));
 }
 
-export async function createGoogleCalendarEvent(booking) {
+export async function createGoogleCalendarEvent(booking, { resume = false } = {}) {
   const id = booking.id.replace(/-/g, '').toLowerCase();
   const eventPath = `/calendars/primary/events/${encodeURIComponent(id)}`;
-  const payload = await calendarRequest(booking.projectId, '/calendars/primary/events?conferenceDataVersion=1', {
+  let payload = null;
+  if (resume) {
+    try { payload = await calendarRequest(booking.projectId, eventPath); }
+    catch (error) { if (error.code !== 'calendar_not_found') throw error; }
+  }
+  if (!payload) payload = await calendarRequest(booking.projectId, '/calendars/primary/events?conferenceDataVersion=1', {
     method: 'POST',
     body: JSON.stringify({
       id,
@@ -267,6 +279,9 @@ export async function createGoogleCalendarEvent(booking) {
       .filter(email => EMAIL_PATTERN.test(email))
       .map(email => ({ email }));
     if (attendees.length < 2) throw serviceError('invalid_attendee', 'A client email is required for the calendar invitation.');
+    if (attendees.every(attendee => event.attendees?.some(existing => existing.email?.toLowerCase() === attendee.email))) {
+      return { id, htmlLink: event.htmlLink || '', meetUrl, invited: true };
+    }
     const invited = await calendarRequest(booking.projectId, `${eventPath}?sendUpdates=all`, {
       method: 'PATCH',
       body: JSON.stringify({ attendees, guestsCanInviteOthers: false, guestsCanModify: false, guestsCanSeeOtherGuests: false }),
@@ -274,6 +289,7 @@ export async function createGoogleCalendarEvent(booking) {
     if (invited.id !== id) throw serviceError('google_calendar_failed', 'Google Calendar did not confirm the invitations.');
     return { id, htmlLink: invited.htmlLink || event.htmlLink || '', meetUrl, invited: true };
   } catch (error) {
+    if (error.code === 'calendar_rate_limited') throw error;
     try { await deleteGoogleCalendarEvent(booking.projectId, id); }
     catch (cleanupError) {
       error.calendarCleanupFailed = true;

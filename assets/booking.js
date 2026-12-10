@@ -135,6 +135,7 @@ function downloadCalendar() {
 }
 
 function showBookingConfirmation(booking, warning = '') {
+  if (bookingState.pollTimer) clearTimeout(bookingState.pollTimer);
   bookingState.confirmed = booking;
   document.querySelector('.booking-tool-head').hidden = true;
   document.getElementById('booking-status').hidden = true;
@@ -156,6 +157,7 @@ function showBookingConfirmation(booking, warning = '') {
   document.getElementById('booking-confirmed-time').textContent = formatSlot(booking.startAt, {
     weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   });
+  if (requested) bookingState.pollTimer = setTimeout(() => loadBooking(), 30000);
   refreshBookingIcons();
 }
 

@@ -774,6 +774,7 @@ export async function processDueAutomations(projectId) {
   const result = { projects: [], sent: 0, skipped: 0, errors: [] };
   for (const id of ids) {
     const config = await getAutomationConfig(id);
+    await retryPendingBookings(id, config, result);
     const sequences = await listAutomationSequences(id);
     for (const sequence of sequences.slice(0, 500)) {
       const first = sequence.steps?.[0];
@@ -836,6 +837,71 @@ export async function processDueAutomations(projectId) {
     result.projects.push({ projectId: id, status: 'processed' });
   }
   return result;
+}
+
+async function deliverBookingMessages(booking, config) {
+  try {
+    booking.teamNotificationStatus = await notifyBooking(booking, config) ? 'sent' : 'needs-review';
+  } catch {
+    booking.teamNotificationStatus = 'needs-review';
+  }
+  if (booking.teamNotificationStatus !== 'sent') console.error('Booking owner alert needs review:', booking.id);
+  try {
+    booking.clientConfirmationStatus = await confirmBookingToLead(booking, config) ? 'sent' : 'needs-review';
+  } catch {
+    booking.clientConfirmationStatus = 'needs-review';
+  }
+  booking.warning = booking.status === 'requested'
+    ? 'Your preferred time is reserved. We will email your Google Meet invitation when Google Calendar confirms it.'
+    : booking.clientConfirmationStatus === 'sent' ? ''
+      : 'Your call and Google Calendar invitation are confirmed, but the separate confirmation email could not be sent. Please save the meeting details shown here.';
+  await kvCmd('HSET', BOOKING_KEY, booking.id, JSON.stringify(booking));
+}
+
+async function retryPendingBookings(projectId, config, result) {
+  const entries = Object.values(normalizeHash(await kvCmd('HGETALL', BOOKING_KEY)));
+  const now = Date.now();
+  const pending = [];
+  for (const value of entries) {
+    const booking = parseJson(value);
+    if (booking?.projectId === projectId && booking.status === 'requested'
+      && booking.startAt > now && Number(booking.nextRetryAt || 0) <= now) pending.push(booking);
+  }
+  for (const booking of pending.slice(0, 10)) {
+    const lockKey = `agency:booking-retry:${booking.id}`;
+    if (!await kvCmd('SET', lockKey, String(now), 'NX', 'EX', '55')) continue;
+    try {
+      const event = await createGoogleCalendarEvent(booking, { resume: true });
+      booking.googleEventId = event.id;
+      booking.googleCalendarUrl = event.htmlLink;
+      booking.meetUrl = event.meetUrl;
+      booking.calendarStatus = 'invited';
+      booking.status = 'confirmed';
+      booking.confirmedAt = Date.now();
+      booking.warning = '';
+      await kvCmd('HSET', BOOKING_KEY, booking.id, JSON.stringify(booking));
+      const sequence = await getSequence(projectId, booking.leadId);
+      if (sequence?.bookingId === booking.id) {
+        sequence.status = 'booked';
+        sequence.bookedAt = booking.confirmedAt;
+        await saveSequence(sequence);
+      }
+      await appendLeadActivity(projectId, booking.leadId, {
+        type: 'booking', bookingId: booking.id, status: 'confirmed', startAt: booking.startAt,
+        durationMinutes: booking.durationMinutes, at: booking.confirmedAt, eventId: `booking-confirmed:${booking.id}`,
+      }, { stage: 'qualified', nextAction: `Call booked for ${new Date(booking.startAt).toISOString()}` });
+      await deliverBookingMessages(booking, config);
+      result.sent += 1;
+    } catch (error) {
+      booking.retryCount = Number(booking.retryCount || 0) + 1;
+      booking.nextRetryAt = Date.now() + Math.min(30, 2 ** Math.min(booking.retryCount, 5)) * 60000;
+      booking.lastCalendarError = error.code || 'google_calendar_failed';
+      await kvCmd('HSET', BOOKING_KEY, booking.id, JSON.stringify(booking));
+      result.errors.push({ projectId, bookingId: booking.id, error: 'Calendar invitation is still pending.' });
+    } finally {
+      await kvCmd('DEL', lockKey);
+    }
+  }
 }
 
 export async function controlSequence(projectId, leadId, action) {
@@ -1062,16 +1128,24 @@ export async function createBooking(token, input) {
   try {
     googleEvent = await createGoogleCalendarEvent(booking);
   } catch (error) {
-    if (!error.calendarCleanupFailed) await kvCmd('DEL', lockKey);
-    throw error;
+    if (error.code !== 'calendar_rate_limited') {
+      if (!error.calendarCleanupFailed) await kvCmd('DEL', lockKey);
+      throw error;
+    }
+    booking.status = 'requested';
+    booking.calendarStatus = 'pending';
+    booking.retryCount = 0;
+    booking.nextRetryAt = Date.now() + 60000;
   }
-  booking.googleEventId = googleEvent.id;
-  booking.googleCalendarUrl = googleEvent.htmlLink;
-  booking.meetUrl = googleEvent.meetUrl;
-  booking.calendarStatus = 'invited';
+  if (googleEvent) {
+    booking.googleEventId = googleEvent.id;
+    booking.googleCalendarUrl = googleEvent.htmlLink;
+    booking.meetUrl = googleEvent.meetUrl;
+    booking.calendarStatus = 'invited';
+  }
   await kvCmd('HSET', BOOKING_KEY, bookingId, JSON.stringify(booking));
-  context.sequence.status = 'booked';
-  context.sequence.bookedAt = booking.createdAt;
+  context.sequence.status = booking.status === 'confirmed' ? 'booked' : 'booking-pending';
+  if (booking.status === 'confirmed') context.sequence.bookedAt = booking.createdAt;
   context.sequence.bookingId = bookingId;
   await saveSequence(context.sequence);
   await appendLeadActivity(context.payload.p, context.payload.l, {
@@ -1086,25 +1160,8 @@ export async function createBooking(token, input) {
     stage: booking.status === 'confirmed' ? 'qualified' : 'contacted',
     nextAction: `${booking.status === 'confirmed' ? 'Call booked' : 'Confirm requested call'} for ${new Date(startAt).toISOString()}`,
   });
-  try {
-    booking.teamNotificationStatus = await notifyBooking(booking, context.config) ? 'sent' : 'needs-review';
-  } catch {
-    booking.teamNotificationStatus = 'needs-review';
-  }
-  if (booking.teamNotificationStatus !== 'sent') console.error('Booking owner alert needs review:', bookingId);
-  try {
-    booking.clientConfirmationStatus = await confirmBookingToLead(booking, context.config) ? 'sent' : 'needs-review';
-  } catch {
-    booking.clientConfirmationStatus = 'needs-review';
-  }
-  booking.warning = booking.clientConfirmationStatus === 'sent'
-    ? ''
-    : 'Your call and Google Calendar invitation are confirmed, but the separate confirmation email could not be sent. Please save the meeting details shown here.';
-  try {
-    await kvCmd('HSET', BOOKING_KEY, bookingId, JSON.stringify(booking));
-  } catch {
-    console.error('Booking delivery status could not be saved:', bookingId);
-  }
+  try { await deliverBookingMessages(booking, context.config); }
+  catch { console.error('Booking delivery status could not be saved:', bookingId); }
   return { booking, warning: booking.warning };
 }
 
