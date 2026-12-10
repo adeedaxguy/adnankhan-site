@@ -38,6 +38,15 @@
         ],
         "createdAt": "2026-12-10T20:35:30.159Z",
         "reason": "The warning originates in shared CSS; this article authors no glow shadows and the flagged rule is outside the article content. Review actual rendered styles if the shared rule is later used here."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "blog/on-site-audit-report-business-websites.html"
+        ],
+        "createdAt": "2026-12-10T21:10:37.834Z",
+        "reason": "Chrome mobile light and dark computed styles show only neutral black elevation shadows on the visible audit answer card; the detector flags an unused colored rule in shared CSS."
       }
     ]
   }

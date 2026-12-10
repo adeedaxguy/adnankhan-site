@@ -30,3 +30,17 @@ test('article URLs with a slug and the archive remain accessible', async () => {
   const archive = await worker.fetch(new Request('https://lofts.studio/blog/'), env, {});
   assert.equal(archive.status, 200);
 });
+
+test('HTTP requests keep their path and query while redirecting to canonical HTTPS', async () => {
+  const response = await worker.fetch(
+    new Request('http://lofts.studio/services/shopify-plus-migration.html?source=search'),
+    env,
+    {},
+  );
+  assert.equal(response.status, 308);
+  assert.equal(response.headers.get('location'), 'https://lofts.studio/services/shopify-plus-migration.html?source=search');
+
+  const www = await worker.fetch(new Request('http://www.lofts.studio/free-audit?source=guide'), env, {});
+  assert.equal(www.status, 308);
+  assert.equal(www.headers.get('location'), 'https://lofts.studio/free-audit?source=guide');
+});

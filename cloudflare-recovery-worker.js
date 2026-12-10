@@ -221,6 +221,12 @@ export default {
     hydrateProcessEnv(env);
     const url = new URL(request.url);
 
+    if (url.protocol === "http:") {
+      url.protocol = "https:";
+      if (url.hostname === "www.lofts.studio") url.hostname = "lofts.studio";
+      return Response.redirect(url, 308);
+    }
+
     if (url.hostname === "www.lofts.studio") {
       url.hostname = "lofts.studio";
       return Response.redirect(url, 308);
