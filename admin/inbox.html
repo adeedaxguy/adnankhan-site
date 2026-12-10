@@ -591,15 +591,26 @@
       || '';
   }
 
-  function persistToken(token) {
-    sessionStorage.setItem(SESSION_KEY, token);
-    sessionStorage.setItem(SHARED_TOKEN_KEY, token);
+  async function createSession(passphrase) {
+    const response = await fetch('/api/admin/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ passphrase }),
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      const error = new Error('Admin sign-in failed.');
+      error.status = response.status;
+      throw error;
+    }
+    clearTokens();
   }
 
   function clearTokens() {
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(SHARED_TOKEN_KEY);
     sessionStorage.removeItem(COMMENTS_TOKEN_KEY);
+    sessionStorage.removeItem('ads-command-token');
   }
 
   async function attemptLogin() {
@@ -608,8 +619,9 @@
     if (!val) return showAuthError();
 
     try {
-      const data = await fetchAdminData(val);
-      persistToken(val);
+      await createSession(val);
+      const data = await fetchAdminData();
+      input.value = '';
       showApp(data);
     } catch (err) {
       showAuthError(err.status === 401
@@ -627,7 +639,9 @@
   }
   document.getElementById('pw-input').addEventListener('keydown', e => { if (e.key === 'Enter') attemptLogin(); });
 
-  function logout() {
+  async function logout() {
+    const response = await fetch('/api/admin/session', { method: 'DELETE', cache: 'no-store' }).catch(() => null);
+    if (!response?.ok) return showToast('Sign-out could not complete. Try again.');
     clearTokens();
     location.reload();
   }
@@ -658,9 +672,8 @@
   }
 
   // ── Data loading ──────────────────────────────────────────────────
-  async function fetchAdminData(token) {
+  async function fetchAdminData() {
     const res = await fetch(`${API}?action=load`, {
-      headers: { 'x-admin-token': token },
       cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
@@ -684,9 +697,7 @@
 
   async function loadData() {
     try {
-      const token = getToken();
-      if (!token) return showAuthScreen();
-      const data = await fetchAdminData(token);
+      const data = await fetchAdminData();
       hydrateData(data);
     } catch (e) {
       if (e.status === 401) {
@@ -886,11 +897,9 @@
     const type = activeTab === 'submissions' ? 'submissions' : 'chats';
     if (!confirm(`Clear all ${type}? This cannot be undone.`)) return;
     try {
-      const token = getToken();
-      if (!token) return showAuthScreen();
       const res = await fetch(`${API}?action=clear`, {
         method: 'POST',
-        headers: { 'x-admin-token': token, 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ type }),
       });
       if (!res.ok) throw new Error('Clear failed');
@@ -951,11 +960,21 @@
   if (sessionStorage.getItem(SESSION_KEY) === '1') {
     sessionStorage.removeItem(SESSION_KEY);
   }
-  if (getToken()) {
-    showApp();
-  } else {
-    document.getElementById('pw-input').focus();
-  }
+  (async () => {
+    try {
+      const legacy = getToken();
+      const response = await fetch('/api/admin/session', { cache: 'no-store' });
+      if (!response.ok) {
+        if (legacy) await createSession(legacy);
+        else return document.getElementById('pw-input').focus();
+      }
+      clearTokens();
+      showApp();
+    } catch {
+      clearTokens();
+      document.getElementById('pw-input').focus();
+    }
+  })();
 </script>
 </body>
 </html>

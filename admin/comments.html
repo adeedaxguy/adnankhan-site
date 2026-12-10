@@ -106,7 +106,7 @@
     var payload = body ? { type: body.action, slug: body.slug, id: body.id } : null;
     return fetch('/api/admin/data?action=' + action, {
       method: method,
-      headers: { 'content-type':'application/json', 'x-admin-token': token },
+      headers: { 'content-type':'application/json' },
       body: method==='GET' ? undefined : JSON.stringify(payload)
     }).then(function(r){
       return r.json().then(function(j){
@@ -116,20 +116,34 @@
     });
   }
 
+  async function createSession(passphrase){
+    var response = await fetch('/api/admin/session', {
+      method: 'POST', headers: { 'content-type':'application/json' },
+      body: JSON.stringify({passphrase:passphrase}), cache: 'no-store'
+    });
+    if(!response.ok) throw new Error('Sign-in failed');
+    sessionStorage.removeItem(SS);
+    sessionStorage.removeItem(SHARED);
+    sessionStorage.removeItem('ads-command-token');
+    sessionStorage.removeItem('lofts-inbox-session');
+  }
+
   function unlock(){
     token = document.getElementById('tok').value.trim();
     if(!token) return;
-    api('GET').then(function(res){
+    createSession(token).then(function(){
+      token = '';
+      document.getElementById('tok').value = '';
+      return api('GET');
+    }).then(function(res){
       if(res.status===200 && res.j.ok){
-        sessionStorage.setItem(SS, token);
-        sessionStorage.setItem(SHARED, token);
         all = res.j.comments || [];
         gate.style.display='none'; app.style.display='';
         render();
       } else {
         document.getElementById('err').style.display='block';
       }
-    }).catch(function(){ document.getElementById('err').style.display='block'; });
+    }).catch(function(){ token = ''; document.getElementById('err').style.display='block'; });
   }
   document.getElementById('go').addEventListener('click', unlock);
   document.getElementById('tok').addEventListener('keydown', function(e){ if(e.key==='Enter') unlock(); });
@@ -178,10 +192,23 @@
     }).catch(function(){ b.disabled=false; alert('Network error.'); });
   });
 
-  // auto-unlock if token already in session
-  if(token){ api('GET').then(function(res){
-    if(res.status===200 && res.j.ok){ all=res.j.comments||[]; gate.style.display='none'; app.style.display=''; render(); }
-  }); }
+  // Exchange an older open tab's saved passphrase, or resume with the shared cookie.
+  (async function(){
+    try {
+      var session = await fetch('/api/admin/session', {cache:'no-store'});
+      if(!session.ok) {
+        if(token) await createSession(token);
+        else return;
+      }
+      token = '';
+      sessionStorage.removeItem(SS);
+      sessionStorage.removeItem(SHARED);
+      sessionStorage.removeItem('ads-command-token');
+      sessionStorage.removeItem('lofts-inbox-session');
+      var res = await api('GET');
+      if(res.status===200 && res.j.ok){ all=res.j.comments||[]; gate.style.display='none'; app.style.display=''; render(); }
+    } catch { sessionStorage.removeItem(SS); sessionStorage.removeItem(SHARED); }
+  })();
 })();
 </script>
 </body>

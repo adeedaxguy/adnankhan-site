@@ -27,12 +27,23 @@ let adminOverview = {
 };
 
 // ── Auth ────────────────────────────────────────────────────────
-async function verifyAdminToken(token) {
-  const response = await fetch('/api/admin/data?action=verify', {
-    headers: { 'x-admin-token': token },
+async function verifyAdminSession() {
+  const response = await fetch('/api/admin/session', {
+    cache: 'no-store',
+  });
+  return response.ok;
+}
+
+async function createAdminSession(passphrase) {
+  const response = await fetch('/api/admin/session', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ passphrase }),
     cache: 'no-store',
   });
   if (!response.ok) throw new Error(response.status === 401 ? 'Wrong passphrase.' : 'Admin sign-in is unavailable right now.');
+  sessionStorage.removeItem(SESSION_KEY);
+  [SHARED_TOKEN_KEY, 'ads-command-token', 'lofts-inbox-session', 'lofts-comments-admin-token'].forEach(key => sessionStorage.removeItem(key));
 }
 
 async function adminLogin() {
@@ -40,9 +51,7 @@ async function adminLogin() {
   const token = input.value.trim();
   if (!token) return;
   try {
-    await verifyAdminToken(token);
-    sessionStorage.removeItem(SESSION_KEY);
-    sessionStorage.setItem(SHARED_TOKEN_KEY, token);
+    await createAdminSession(token);
     input.value = '';
     document.getElementById('loginError').style.display = 'none';
     showApp();
@@ -63,7 +72,9 @@ document.addEventListener('click', e => {
   if (!button) return;
   moderateComment(button.dataset.commentAction, button.dataset.commentSlug, button.dataset.commentId);
 });
-function logout() {
+async function logout() {
+  const response = await fetch('/api/admin/session', { method: 'DELETE', cache: 'no-store' }).catch(() => null);
+  if (!response?.ok) return toast('Sign-out could not complete. Try again.', 'error');
   sessionStorage.removeItem(SESSION_KEY);
   sessionStorage.removeItem(SHARED_TOKEN_KEY);
   sessionStorage.removeItem('ads-command-token');
@@ -223,7 +234,7 @@ async function loadAdminOverview() {
 
   try {
     const res = await fetch('/api/admin/data?action=load&nocache=' + Date.now(), {
-      headers: { 'x-admin-token': sessionStorage.getItem(SHARED_TOKEN_KEY) || '' },
+      cache: 'no-store',
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Admin data unavailable.');
@@ -321,7 +332,6 @@ async function moderateComment(type, slug, id) {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-admin-token': sessionStorage.getItem(SHARED_TOKEN_KEY) || '',
       },
       body: JSON.stringify({ type, slug, id }),
     });
@@ -494,8 +504,15 @@ window.moderateComment = moderateComment;
 // Revalidate an existing session before revealing the admin workspace.
 sessionStorage.removeItem(SESSION_KEY);
 const savedAdminToken = sessionStorage.getItem(SHARED_TOKEN_KEY);
-if (savedAdminToken) {
-  verifyAdminToken(savedAdminToken).then(showApp).catch(() => {
+(async () => {
+  try {
+    if (!await verifyAdminSession()) {
+      if (!savedAdminToken) return;
+      await createAdminSession(savedAdminToken);
+    }
+    [SHARED_TOKEN_KEY, 'ads-command-token', 'lofts-inbox-session', 'lofts-comments-admin-token'].forEach(key => sessionStorage.removeItem(key));
+    await showApp();
+  } catch {
     sessionStorage.removeItem(SHARED_TOKEN_KEY);
-  });
-}
+  }
+})();

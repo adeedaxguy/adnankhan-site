@@ -11,7 +11,7 @@ import {
   getGoogleCalendarStatus,
   saveGoogleCalendarClient,
 } from '../_lib/google-calendar.js';
-import { verifyAdminPassphrase } from '../_lib/admin-auth.js';
+import { verifyAdminRequest } from '../_lib/admin-auth.js';
 import {
   buildCrmEmail,
   controlSequence,
@@ -346,9 +346,8 @@ function jsonResponse(body, status = 200) {
 
 export default async function handler(req) {
   const url = new URL(req.url);
-  const token = req.headers.get('x-admin-token');
   let authenticated = false;
-  try { authenticated = await verifyAdminPassphrase(token); }
+  try { authenticated = await verifyAdminRequest(req); }
   catch { return jsonResponse({ error: 'Admin sign-in is temporarily unavailable.' }, 503); }
   if (!authenticated) return jsonResponse({ error: 'Unauthorized' }, 401);
 

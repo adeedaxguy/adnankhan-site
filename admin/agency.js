@@ -96,9 +96,29 @@ function getToken() {
   return sessionStorage.getItem(AGENCY_TOKEN_KEY) || sessionStorage.getItem(SHARED_TOKEN_KEY) || '';
 }
 
-function persistToken(token) {
-  sessionStorage.setItem(AGENCY_TOKEN_KEY, token);
-  sessionStorage.setItem(SHARED_TOKEN_KEY, token);
+function clearLegacyTokens() {
+  [AGENCY_TOKEN_KEY, SHARED_TOKEN_KEY, 'lofts-inbox-session', 'lofts-comments-admin-token'].forEach(key => sessionStorage.removeItem(key));
+}
+
+async function createSession(passphrase) {
+  const response = await fetch('/api/admin/session', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ passphrase }),
+    cache: 'no-store',
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload.error || 'Admin sign-in is unavailable.');
+    error.status = response.status;
+    throw error;
+  }
+  clearLegacyTokens();
+}
+
+async function checkSession() {
+  const response = await fetch('/api/admin/session', { cache: 'no-store' });
+  return response.ok;
 }
 
 async function requestAgency(action, options = {}) {
@@ -108,7 +128,6 @@ async function requestAgency(action, options = {}) {
   const response = await fetch(`${AGENCY_API}?${query}`, {
     method: options.method || 'GET',
     headers: {
-      'x-admin-token': agencyState.token,
       ...(options.body ? { 'content-type': 'application/json' } : {}),
     },
     body: options.body ? JSON.stringify(options.body) : undefined,
@@ -1063,10 +1082,11 @@ function bindAgencyEvents() {
   document.getElementById('agency-auth-form').addEventListener('submit', async event => {
     event.preventDefault();
     const input = document.getElementById('agency-password');
-    agencyState.token = input.value.trim();
+    const passphrase = input.value.trim();
     try {
+      await createSession(passphrase);
+      input.value = '';
       const data = await requestAgency('load');
-      persistToken(agencyState.token);
       agencyState.data = data;
       showAgencyApp();
       renderAgency();
@@ -1102,10 +1122,10 @@ function bindAgencyEvents() {
   document.getElementById('email-lead-form').addEventListener('submit', sendLeadEmail);
   document.getElementById('print-report').addEventListener('click', () => window.print());
   document.querySelectorAll('[data-close-modal]').forEach(button => button.addEventListener('click', () => closeDialog(button.dataset.closeModal)));
-  document.getElementById('agency-sign-out').addEventListener('click', () => {
-    sessionStorage.removeItem(AGENCY_TOKEN_KEY);
-    sessionStorage.removeItem(SHARED_TOKEN_KEY);
-    agencyState.token = '';
+  document.getElementById('agency-sign-out').addEventListener('click', async () => {
+    const response = await fetch('/api/admin/session', { method: 'DELETE', cache: 'no-store' }).catch(() => null);
+    if (!response?.ok) return showToast('Sign-out could not complete. Try again.');
+    clearLegacyTokens();
     agencyState.data = null;
     showAuth();
   });
@@ -1113,18 +1133,22 @@ function bindAgencyEvents() {
 
 async function startAgency() {
   bindAgencyEvents();
-  agencyState.token = getToken();
-  if (!agencyState.token) {
-    showAuth();
-    return;
-  }
   try {
+    const legacyToken = getToken();
+    if (!await checkSession()) {
+      if (legacyToken) await createSession(legacyToken);
+      else {
+        showAuth();
+        return;
+      }
+    }
+    clearLegacyTokens();
     await loadAgency('', { silent: true });
     handleZohoReturn();
     handleGoogleCalendarReturn();
   } catch (error) {
     if (error.status === 401) {
-      sessionStorage.removeItem(AGENCY_TOKEN_KEY);
+      clearLegacyTokens();
       showAuth('Your session expired. Sign in again.');
     } else {
       showAuth(error.message);

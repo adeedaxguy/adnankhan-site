@@ -11,6 +11,7 @@ const HANDLERS = new Map([
   ["/api/unsubscribe", () => import("./api/unsubscribe.js")],
   ["/api/admin/agency", () => import("./api/admin/agency.js")],
   ["/api/admin/data", () => import("./api/admin/data.js")],
+  ["/api/admin/session", () => import("./api/admin/session.js")],
   ["/api/blog/list", () => import("./api/blog/list.js")],
   ["/api/blog/post", () => import("./api/blog/post.js")],
   ["/api/cron/blog", () => import("./api/cron/blog.js")],

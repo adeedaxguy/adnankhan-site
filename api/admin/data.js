@@ -1,7 +1,7 @@
 // Admin data endpoint for the live Worker and the Vercel Edge runtime.
 // Returns submissions and chat logs from the shared Redis KV store.
 // Protected by the Cloudflare admin login secret, separate from integration keys.
-import { verifyAdminPassphrase } from '../_lib/admin-auth.js';
+import { verifyAdminRequest } from '../_lib/admin-auth.js';
 
 export const config = { runtime: 'edge' };
 
@@ -86,10 +86,8 @@ async function mutateComment(slug, id, mutate) {
 
 export default async function handler(req) {
   const url = new URL(req.url);
-  const token = req.headers.get('x-admin-token');
-
   let authenticated = false;
-  try { authenticated = await verifyAdminPassphrase(token); }
+  try { authenticated = await verifyAdminRequest(req); }
   catch { return new Response(JSON.stringify({ error: 'Admin sign-in is temporarily unavailable.' }), { status: 503, headers: { 'content-type': 'application/json', 'Cache-Control': 'no-store' } }); }
   if (!authenticated) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
