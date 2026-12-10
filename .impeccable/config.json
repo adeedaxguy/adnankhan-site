@@ -47,6 +47,15 @@
         ],
         "createdAt": "2026-12-10T21:10:37.834Z",
         "reason": "Chrome mobile light and dark computed styles show only neutral black elevation shadows on the visible audit answer card; the detector flags an unused colored rule in shared CSS."
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "api/audit.js"
+        ],
+        "createdAt": "2026-12-10T21:13:11.057Z",
+        "reason": "These snippets are audit regexes and HTML examples inside JavaScript strings, not image elements rendered on the audit page; the detector matches source text without parsing runtime output."
       }
     ]
   }

@@ -37,19 +37,22 @@ async function handleAuditRequest(req) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     const t0 = Date.now();
-    const res = await fetch(targetUrl.href, {
-      signal: ctrl.signal,
-      redirect: 'follow',
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LoftsStudio-Audit/1.0)', 'Accept': 'text/html,application/xhtml+xml' },
-    });
-    clearTimeout(timer);
-    return {
-      ttfbMs: Date.now() - t0,
-      statusCode: res.status,
-      finalUrl: res.url || targetUrl.href,
-      headers: Object.fromEntries(res.headers.entries()),
-      html: await res.text(),
-    };
+    try {
+      const res = await fetchAuditUrl(targetUrl.href, {
+        signal: ctrl.signal,
+        redirect: 'follow',
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LoftsStudio-Audit/1.0)', 'Accept': 'text/html,application/xhtml+xml' },
+      });
+      return {
+        ttfbMs: Date.now() - t0,
+        statusCode: res.status,
+        finalUrl: res.url || targetUrl.href,
+        headers: Object.fromEntries(res.headers.entries()),
+        html: await res.text(),
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   try {
@@ -65,6 +68,10 @@ async function handleAuditRequest(req) {
     } else {
       errors.fetch = String(e).slice(0, 120);
     }
+  }
+
+  if (statusCode < 200 || statusCode >= 400 || !html) {
+    return json({ error: statusCode ? `The target page returned HTTP ${statusCode}. No audit was generated.` : 'The target page could not be fetched. No audit was generated.' }, 422);
   }
 
   const textContent = html ? htmlToText(html) : '';
@@ -556,7 +563,7 @@ async function fetchStatus(url, method) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), LINK_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetchAuditUrl(url, {
       method,
       redirect: 'follow',
       signal: ctrl.signal,
@@ -568,6 +575,32 @@ async function fetchStatus(url, method) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchAuditUrl(target, options) {
+  const url = new URL(target);
+  const assets = globalThis.__LOFTS_ENV?.ASSETS;
+  if (!assets || !['lofts.studio', 'www.lofts.studio'].includes(url.hostname)) {
+    return fetch(target, options);
+  }
+
+  // A Worker fetch to its own custom domain bypasses this Worker and can hit the
+  // retired origin. Read the same static assets that serve the public page.
+  url.protocol = 'https:';
+  url.hostname = 'lofts.studio';
+  const candidates = [url.pathname];
+  if (url.pathname === '/') candidates.push('/index.html');
+  else if (url.pathname.endsWith('/')) candidates.push(`${url.pathname}index.html`);
+  else if (!/\.[^/]+$/.test(url.pathname)) candidates.push(`${url.pathname}.html`, `${url.pathname}/index.html`);
+
+  let response;
+  for (const pathname of candidates) {
+    const assetUrl = new URL(url);
+    assetUrl.pathname = pathname;
+    response = await assets.fetch(new Request(assetUrl, options));
+    if (response.status !== 404) return response;
+  }
+  return response;
 }
 
 function isBrokenStatus(status) {
