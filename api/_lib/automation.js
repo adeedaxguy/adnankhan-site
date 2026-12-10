@@ -661,12 +661,21 @@ export async function sendInboundReply(sequence) {
   const step = sequence.steps?.[0];
   if (!step || step.status !== 'pending') return { status: 'already-handled' };
   if (isTestLead(sequence.lead)) return { status: 'review' };
+  const config = await getAutomationConfig(sequence.projectId);
+  const [zoho, googleCalendar] = await Promise.all([
+    getZohoStatus(sequence.projectId),
+    getGoogleCalendarStatus(sequence.projectId),
+  ]);
+  if (!zoho.connected || !googleCalendar.connected || !config.booking.enabled
+    || bookingNotifyEmails(config).length < 2
+    || (sequence.projectId === 'lofts-studio' && zoho.fromEmail !== 'hi@lofts.studio')) {
+    return { status: 'delayed' };
+  }
   step.status = 'sending';
   step.sendingAt = Date.now();
   await saveSequence(sequence);
   let accepted = false;
   try {
-    const config = await getAutomationConfig(sequence.projectId);
     const copy = await draftLeadReply(sequence.lead, sequence.analysis);
     const rendered = await renderSequenceEmail(sequence, step, config, copy);
     const scheduledFor = Math.max(Date.now() + 60000, Number(step.dueAt) || 0);

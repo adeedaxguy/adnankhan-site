@@ -8,6 +8,10 @@ process.env.CONTACT_EMAIL = 'team@lofts.studio';
 process.env.ZOHO_CLIENT_ID = 'zoho-test-client';
 process.env.ZOHO_CLIENT_SECRET = 'zoho-test-secret';
 process.env.ZOHO_FROM_EMAIL = 'hi@lofts.studio';
+process.env.GOOGLE_CALENDAR_CLIENT_ID = 'google-test-client';
+process.env.GOOGLE_CALENDAR_CLIENT_SECRET = 'google-test-secret';
+process.env.GOOGLE_CALENDAR_EMAIL = 'adnan.toprated@gmail.com';
+process.env.BOOKING_NOTIFY_EMAILS = 'hi@lofts.studio, adnan.toprated@gmail.com';
 process.env.TURNSTILE_SECRET_KEY = 'turnstile-test-secret';
 
 const strings = new Map();
@@ -77,6 +81,15 @@ globalThis.fetch = async (input, init = {}) => {
   }
   if (url === 'https://mail.zoho.com/api/accounts') {
     return Response.json({ data: [{ accountId: 'zoho-account-test', primaryEmailAddress: 'hi@lofts.studio' }] });
+  }
+  if (url === 'https://oauth2.googleapis.com/token') {
+    return Response.json({ access_token: 'google-access-test', refresh_token: 'google-refresh-test', expires_in: 3600 });
+  }
+  if (url === 'https://openidconnect.googleapis.com/v1/userinfo') {
+    return Response.json({ email: 'adnan.toprated@gmail.com', email_verified: true });
+  }
+  if (url === 'https://www.googleapis.com/calendar/v3/freeBusy') {
+    return Response.json({ calendars: { primary: { busy: [] } } });
   }
   if (url === 'https://mail.zoho.com/api/accounts/zoho-account-test/messages') {
     if (holdMail) await holdMail;
@@ -217,6 +230,9 @@ test('a real project enquiry gets one tailored reply and a booking link', async 
   const zoho = await import('../api/_lib/zoho.js');
   const authUrl = await zoho.createZohoAuthorization('lofts-studio', 'https://lofts.studio');
   await zoho.completeZohoAuthorization('test-code', new URL(authUrl).searchParams.get('state'));
+  const google = await import('../api/_lib/google-calendar.js');
+  const googleAuthUrl = await google.createGoogleCalendarAuthorization('lofts-studio', 'https://lofts.studio');
+  await google.completeGoogleCalendarAuthorization('test-code', new URL(googleAuthUrl).searchParams.get('state'));
   const payload = {
     name: 'Sam Rivera',
     email: 'lead@acme.co',

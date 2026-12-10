@@ -210,6 +210,21 @@ test('a promotional link in the name cannot trigger an automatic customer reply'
   assert.equal(sequence.steps[0].status, 'pending');
 });
 
+test('a first reply waits for a working booking calendar', async () => {
+  const zoho = await import('../api/_lib/zoho.js');
+  const authUrl = await zoho.createZohoAuthorization('lofts-studio', 'https://lofts.studio');
+  await zoho.completeZohoAuthorization('test-code', new URL(authUrl).searchParams.get('state'));
+  const sequence = await automation.enrollLeadAutomation({
+    _id: 'lead-waiting-for-calendar', _projectId: 'lofts-studio',
+    name: 'Jordan Founder', email: 'jordan@prospect.co', phone: '+44 20 7946 0958',
+    message: 'We need a Shopify storefront and would like to book a call.',
+  });
+  const before = zohoEmails.length;
+  assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'delayed' });
+  assert.equal(sequence.steps[0].status, 'pending');
+  assert.equal(zohoEmails.length, before);
+});
+
 test('booking slots are timezone-backed and one slot cannot be reserved twice', async () => {
   const zoho = await import('../api/_lib/zoho.js');
   const authUrl = await zoho.createZohoAuthorization('lofts-studio', 'https://lofts.studio');
@@ -673,6 +688,12 @@ test('manual CRM email creates a review-only sequence when global automation is 
 });
 
 test('first lead reply uses a restrained service-specific email and Zoho sender', async () => {
+  const google = await import('../api/_lib/google-calendar.js');
+  await google.saveGoogleCalendarClient('lofts-studio', {
+    clientId: 'google-test-client', clientSecret: 'google-test-secret', expectedEmail: 'owner@lofts.studio',
+  });
+  const authUrl = await google.createGoogleCalendarAuthorization('lofts-studio', 'https://lofts.studio');
+  await google.completeGoogleCalendarAuthorization('test-code', new URL(authUrl).searchParams.get('state'));
   const sequence = await automation.enrollLeadAutomation({
     _id: 'lead-email-design', _projectId: 'lofts-studio', _ts: Date.now(),
     name: 'Sam Founder', email: 'sam@prospect.co', phone: '+1 202 555 0163',
