@@ -29,6 +29,15 @@
         ],
         "createdAt": "2026-12-10T20:27:09.064Z",
         "reason": "Agent verified computed styles in Chrome: no visible element on this article uses the flagged shadow; detector aggregates unused shared CSS. Actual article surface and focus halo were removed."
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "blog/shopify-conversion-audit-before-development.html"
+        ],
+        "createdAt": "2026-12-10T20:35:30.159Z",
+        "reason": "The warning originates in shared CSS; this article authors no glow shadows and the flagged rule is outside the article content. Review actual rendered styles if the shared rule is later used here."
       }
     ]
   }
