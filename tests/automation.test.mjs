@@ -31,7 +31,6 @@ let failZohoEvent = false;
 let failGoogleDelete = false;
 let failGoogleInvite = false;
 let delayGoogleMeet = false;
-let failScheduledZohoEmail = false;
 let failZohoFreebusy = false;
 let failZohoBookingAlert = false;
 let failZohoConfirmation = false;
@@ -98,9 +97,6 @@ globalThis.fetch = async (input, init = {}) => {
     if ((failZohoBookingAlert && /^Call booked:/.test(email.subject))
       || (failZohoConfirmation && email.subject === 'Your Lofts Studio call is confirmed')) {
       return Response.json({ status: { description: 'Mail temporarily unavailable' } }, { status: 503 });
-    }
-    if (failScheduledZohoEmail && email.isSchedule) {
-      return Response.json({ status: { description: 'Invalid schedule' }, data: { errorCode: 'PATTERN_NOT_MATCHED' } }, { status: 400 });
     }
     zohoEmails.push(email);
     return Response.json({ data: { messageId: `message-${zohoEmails.length}` } });
@@ -488,19 +484,18 @@ test('booking confirms through Google when Zoho availability fails', async () =>
   }
 });
 
-test('a rejected Zoho schedule sends the first reply immediately without starting follow-ups', async () => {
+test('the first reply waits for its configured delay and keeps later follow-ups in review', async () => {
   const sequence = await automation.enrollLeadAutomation({
     _id: 'lead-preview', _projectId: 'lofts-studio', _ts: Date.now(),
     name: 'Preview Lead', email: 'preview@prospect.co', phone: '+1 202 555 0163',
     focus: 'Build or improve a Shopify / WooCommerce store',
     message: 'Our WooCommerce checkout is difficult to use on phones.',
   }, 'https://lofts.studio', { forceReview: true });
-  failScheduledZohoEmail = true;
-  try {
-    assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'sent' });
-  } finally {
-    failScheduledZohoEmail = false;
-  }
+  const before = zohoEmails.length;
+  assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'queued' });
+  assert.equal(zohoEmails.length, before);
+  sequence.steps[0].dueAt = Date.now() - 1000;
+  assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'sent' });
   const preview = await automation.getSequence('lofts-studio', 'lead-preview');
   assert.equal(preview.status, 'review');
   assert.equal(preview.lastError, null);
@@ -700,7 +695,9 @@ test('first lead reply uses a restrained service-specific email and Zoho sender'
     focus: 'Build or improve a Shopify / WooCommerce store',
     message: 'Our WooCommerce checkout is difficult to use on phones.',
   }, 'https://lofts.studio', { forceReview: true });
-  assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'scheduled' });
+  assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'queued' });
+  sequence.steps[0].dueAt = Date.now() - 1000;
+  assert.deepEqual(await automation.sendInboundReply(sequence), { status: 'sent' });
   const email = zohoEmails.at(-1);
   assert.equal(email.toAddress, 'sam@prospect.co');
   assert.equal(email.fromAddress, 'hi@lofts.studio');
@@ -712,7 +709,22 @@ test('first lead reply uses a restrained service-specific email and Zoho sender'
   assert.match(email.content, /#a9432d/);
   assert.doesNotMatch(email.content, /adnan\.webexpert@|adnan\.toprated@|<img\b/i);
   assert.doesNotMatch(email.content, /Test Street/);
-  assert.ok(email.isSchedule);
-  assert.equal(email.timeZone, 'GMT 5:30 (India Standard Time - Asia/Calcutta)');
-  assert.equal((await automation.getSequence('lofts-studio', 'lead-email-design')).steps[0].status, 'scheduled');
+  assert.equal(email.isSchedule, undefined);
+  assert.equal((await automation.getSequence('lofts-studio', 'lead-email-design')).steps[0].status, 'sent');
+});
+
+test('a booked lead reconciles a reply left in sending after mail delivery', async () => {
+  const sequence = await automation.enrollLeadAutomation({
+    _id: 'lead-booked-reconcile', _projectId: 'lofts-studio', name: 'Booked Lead',
+    email: 'booked@prospect.co', phone: '+1 202 555 0163',
+  });
+  sequence.status = 'booked';
+  sequence.bookingId = 'booking-reconcile';
+  sequence.bookedAt = Date.now();
+  sequence.steps[0].status = 'sending';
+  hash('agency:lead-sequences').set('lofts-studio:lead-booked-reconcile', JSON.stringify(sequence));
+  await automation.processDueAutomations('lofts-studio');
+  const reconciled = await automation.getSequence('lofts-studio', 'lead-booked-reconcile');
+  assert.equal(reconciled.status, 'booked');
+  assert.equal(reconciled.steps[0].status, 'sent');
 });

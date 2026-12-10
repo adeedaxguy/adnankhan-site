@@ -646,18 +646,11 @@ export async function enrollLeadAutomation(lead, origin = 'https://lofts.studio'
     at: Date.now(),
     eventId: `automation:enrolled:${leadId}`,
   });
-  if (sequence.status === 'active' && !options.deferFirstReply) {
-    try {
-      return await sendStep(sequence, 0, { scheduleAt: sequence.steps[0].dueAt });
-    } catch {
-      return sequence;
-    }
-  }
   return sequence;
 }
 
 export async function sendInboundReply(sequence) {
-  if (!sequence || ['suppressed', 'unsubscribed', 'paused'].includes(sequence.status)) return { status: 'skipped' };
+  if (!sequence || ['suppressed', 'unsubscribed', 'paused', 'booked', 'replied', 'stopped', 'completed'].includes(sequence.status)) return { status: 'skipped' };
   const step = sequence.steps?.[0];
   if (!step || step.status !== 'pending') return { status: 'already-handled' };
   if (isTestLead(sequence.lead)) return { status: 'review' };
@@ -671,6 +664,7 @@ export async function sendInboundReply(sequence) {
     || (sequence.projectId === 'lofts-studio' && zoho.fromEmail !== 'hi@lofts.studio')) {
     return { status: 'delayed' };
   }
+  if (Number(step.dueAt || 0) > Date.now()) return { status: 'queued' };
   step.status = 'sending';
   step.sendingAt = Date.now();
   await saveSequence(sequence);
@@ -678,42 +672,28 @@ export async function sendInboundReply(sequence) {
   try {
     const copy = await draftLeadReply(sequence.lead, sequence.analysis);
     const rendered = await renderSequenceEmail(sequence, step, config, copy);
-    const scheduledFor = Math.max(Date.now() + 60000, Number(step.dueAt) || 0);
-    let sent;
-    let deliveryStatus = 'scheduled';
-    try {
-      sent = await sendZohoEmail(sequence.projectId, {
-        toAddress: sequence.lead.email,
-        subject: rendered.subject,
-        htmlContent: rendered.html,
-        scheduleAt: scheduledFor,
-      });
-    } catch (error) {
-      if (error?.code !== 'send_failed' || !/PATTERN_NOT_MATCHED/.test(error.message || '')) throw error;
-      sent = await sendZohoEmail(sequence.projectId, {
-        toAddress: sequence.lead.email,
-        subject: rendered.subject,
-        htmlContent: rendered.html,
-      });
-      deliveryStatus = 'sent';
-    }
+    const sent = await sendZohoEmail(sequence.projectId, {
+      toAddress: sequence.lead.email,
+      subject: rendered.subject,
+      htmlContent: rendered.html,
+    });
     accepted = true;
-    step.status = deliveryStatus;
+    step.status = 'sent';
     step.subject = rendered.subject;
     step.sentAt = sent.sentAt;
-    step.scheduledFor = deliveryStatus === 'scheduled' ? scheduledFor : null;
+    step.scheduledFor = null;
     step.messageId = sent.messageId;
     sequence.nextStepIndex = nextPendingIndex(sequence, 1);
-    sequence.lastSentAt = step.scheduledFor || sent.sentAt;
+    sequence.lastSentAt = sent.sentAt;
     sequence.lastError = null;
     await saveSequence(sequence);
     await appendLeadActivity(sequence.projectId, sequence.leadId, {
-      type: 'email', direction: 'outbound', provider: 'zoho', status: deliveryStatus,
+      type: 'email', direction: 'outbound', provider: 'zoho', status: 'sent',
       to: sequence.lead.email, subject: rendered.subject, body: rendered.text.slice(0, 4000),
       messageId: sent.messageId, at: sent.sentAt, scheduledFor: step.scheduledFor,
       eventId: `email:${sequence.leadId}:first-response`,
     }, { stage: 'contacted' });
-    return { status: deliveryStatus };
+    return { status: 'sent' };
   } catch (error) {
     step.status = accepted ? 'needs-review' : 'pending';
     sequence.status = 'needs-review';
@@ -794,6 +774,29 @@ export async function processDueAutomations(projectId) {
   const result = { projects: [], sent: 0, skipped: 0, errors: [] };
   for (const id of ids) {
     const config = await getAutomationConfig(id);
+    const sequences = await listAutomationSequences(id);
+    for (const sequence of sequences.slice(0, 500)) {
+      const first = sequence.steps?.[0];
+      if (sequence.status === 'booked' && first?.status === 'sending') {
+        // A booking made through this reply's token proves the message was delivered.
+        first.status = 'sent';
+        first.sentAt ||= sequence.bookedAt || Date.now();
+        first.scheduledFor = null;
+        sequence.nextStepIndex = nextPendingIndex(sequence, 1);
+        await saveSequence(sequence);
+      }
+      if (!['review', 'active'].includes(sequence.status)
+        || first?.status !== 'pending' || Number(first.dueAt || 0) > Date.now()
+        || isTestLead(sequence.lead)) continue;
+      const lockKey = `agency:automation-lock:${id}:${sequence.leadId}:first-response`;
+      if (!await kvCmd('SET', lockKey, String(Date.now()), 'NX', 'EX', '900')) continue;
+      const reply = await sendInboundReply(sequence);
+      if (reply.status === 'sent') result.sent += 1;
+      else if (reply.status === 'delayed') {
+        await kvCmd('DEL', lockKey);
+        result.errors.push({ projectId: id, leadId: sequence.leadId, error: 'The first reply is waiting for mail or calendar readiness.' });
+      }
+    }
     if (config.mode !== 'active') {
       result.projects.push({ projectId: id, status: config.mode });
       continue;
@@ -804,8 +807,8 @@ export async function processDueAutomations(projectId) {
       result.errors.push({ projectId: id, error: cleanText(error.message, 300) });
       continue;
     }
-    const sequences = await listAutomationSequences(id);
-    for (const sequence of sequences.slice(0, 500)) {
+    const currentSequences = await listAutomationSequences(id);
+    for (const sequence of currentSequences.slice(0, 500)) {
       if (!['active', 'blocked'].includes(sequence.status)) continue;
       if ((sequence.steps || []).some(step => step.status === 'sending')) {
         sequence.status = 'needs-review';
@@ -816,6 +819,7 @@ export async function processDueAutomations(projectId) {
       }
       const index = nextPendingIndex(sequence, sequence.nextStepIndex || 0);
       const step = sequence.steps?.[index];
+      if (step?.key === 'first-response') continue;
       if (!step || Number(step.dueAt || 0) > Date.now()) continue;
       const lockKey = `agency:automation-lock:${id}:${sequence.leadId}:${step.key}`;
       const locked = await kvCmd('SET', lockKey, String(Date.now()), 'NX', 'EX', '900');

@@ -23,4 +23,4 @@ pattern = "www.lofts.studio/*"
 zone_name = "lofts.studio"
 
 [triggers]
-crons = ["0 3 * * *", "30 3 * * *", "15 2 * * *"]
+crons = ["0 3 * * *", "30 3 * * *", "* * * * *"]
