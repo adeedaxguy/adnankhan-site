@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-11-25T22:29:14.852Z",
         "reason": "Only neutral black elevation shadows remain; no colored glow is present"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "blog/website-structure-audit-report.html"
+        ],
+        "createdAt": "2026-12-10T20:27:09.064Z",
+        "reason": "Agent verified computed styles in Chrome: no visible element on this article uses the flagged shadow; detector aggregates unused shared CSS. Actual article surface and focus halo were removed."
       }
     ]
   }

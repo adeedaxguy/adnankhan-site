@@ -230,6 +230,13 @@ export default {
       return redirect(url, "/blog/");
     }
 
+    if (/^\/blog\/post(?:\/(?:index\.html)?)?$/.test(url.pathname) && !url.searchParams.get("slug")?.trim()) {
+      const page = await env.ASSETS.fetch(new Request(new URL("/404.html", url), request));
+      const headers = new Headers(page.headers);
+      headers.set("X-Robots-Tag", "noindex");
+      return withHeaders(new Response(page.body, { status: 404, headers }), url.pathname);
+    }
+
     const mapped = REDIRECTS.get(url.pathname);
     if (mapped) return redirect(url, mapped);
 

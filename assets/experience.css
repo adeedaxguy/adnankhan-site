@@ -5970,6 +5970,13 @@ html[data-theme="dark"] .diagnostic-hero {
   color: #a4a39c !important;
 }
 
+.site-footer .footer-logo-italic,
+.site-footer .footer-logo-dot,
+.home-page .home-footer .footer-logo-italic,
+.home-page .home-footer .footer-logo-dot {
+  color: #f5f4ef;
+}
+
 .site-footer .footer-tag,
 .home-page .home-footer .footer-tag {
   max-width: 62ch;

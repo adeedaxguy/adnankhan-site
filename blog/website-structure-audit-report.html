@@ -4,8 +4,8 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-<title>Site Audit Report Guide: Website Structure Fixes | Lofts</title>
-<meta name="description" content="Use this site audit report guide to review website structure, crawl, internal links, proof, and conversions, then turn each finding into a prioritized fix plan." />
+<title>Website Structure Audit Report: Checklist &amp; Fix Order | Lofts</title>
+<meta name="description" content="Build a useful website structure audit report. Check crawlability, page hierarchy, internal links, and conversion paths, then prioritize fixes with evidence." />
 <link rel="canonical" href="https://lofts.studio/blog/website-structure-audit-report.html" />
 <meta name="robots" content="index,follow,max-image-preview:large" />
 <meta name="author" content="Adnan K." />
@@ -13,7 +13,7 @@
 
 <meta property="og:type" content="article" />
 <meta property="og:url" content="https://lofts.studio/blog/website-structure-audit-report.html" />
-<meta property="og:title" content="Site Audit Report Guide: Website Structure Fixes" />
+<meta property="og:title" content="Website Structure Audit Report: Checklist &amp; Fix Order" />
 <meta property="og:description" content="A practical guide to reporting website structure, crawl, internal-link, proof, and conversion issues with a prioritized fix plan." />
 <meta property="og:image" content="https://lofts.studio/assets/blog/website-structure-audit-report.png?v=20260801i" />
 <meta property="og:image:width" content="1200" />
@@ -36,11 +36,11 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "Site Audit Report Guide: Website Structure Fixes",
-  "description": "Use this site audit report guide to review website structure, crawl, internal links, proof, and conversions, then turn each finding into a prioritized fix plan.",
+  "headline": "Website Structure Audit Report: Checklist and Fix Order",
+  "description": "Build a useful website structure audit report. Check crawlability, page hierarchy, internal links, and conversion paths, then prioritize fixes with evidence.",
   "image": "https://lofts.studio/assets/blog/website-structure-audit-report.png?v=20260801i",
   "datePublished": "2026-07-08T09:00:00Z",
-  "dateModified": "2026-10-03T00:00:00Z",
+  "dateModified": "2026-12-11T00:00:00Z",
   "author": { "@type": "Person", "name": "Adnan K.", "url": "https://lofts.studio/about.html" },
   "publisher": { "@type": "Organization", "name": "Lofts Studio", "logo": { "@type": "ImageObject", "url": "https://lofts.studio/favicon.svg" } },
   "mainEntityOfPage": { "@type": "WebPage", "@id": "https://lofts.studio/blog/website-structure-audit-report.html" },
@@ -118,7 +118,7 @@
   .post-prose a.btn-ghost { color: var(--ink); border-bottom: 0; }
   .post-prose a.btn-ghost:hover { color: var(--bg); border-bottom: 0; }
   .post-prose code { font-family: var(--font-mono); font-size: 0.88em; background: var(--bg-soft); padding: 2px 6px; border-radius: 4px; color: var(--ink); }
-  .post-prose pre { background: var(--ink); color: #E8E8E8; padding: 1.25rem 1.5rem; border-radius: var(--r-md); overflow-x: auto; margin: 1.5rem 0; font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; }
+  .post-prose pre { background: var(--bg-soft); color: var(--ink); padding: 1.25rem 1.5rem; border-radius: var(--r-md); overflow-x: auto; margin: 1.5rem 0; font-family: var(--font-mono); font-size: 0.86rem; line-height: 1.7; }
   .post-prose pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
   .post-table-wrap { width: min(100vw - 2rem, 860px); margin: 2rem 0 2rem 50%; transform: translateX(-50%); overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
   .post-prose table { width: 100%; border-collapse: collapse; min-width: 680px; font-family: var(--font-sans); font-size: 0.94rem; }
@@ -128,19 +128,19 @@
   .post-prose hr { border: 0; border-top: 1px solid var(--line); margin: 3rem 0; }
   .post-callout { background: var(--accent-soft); border-left: 3px solid var(--accent); padding: 1.25rem 1.5rem; margin: 2rem 0; border-radius: 0 var(--r-md) var(--r-md) 0; }
   .post-callout p { margin: 0; color: var(--ink); font-size: 1rem; }
-  .post-intent-card { margin: 2rem 0 0; padding: clamp(1.15rem, 2.8vw, 1.6rem); border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(135deg, rgba(255,255,255,0.72), var(--bg-soft)); box-shadow: 0 18px 60px rgba(30,24,19,0.08); }
+  .post-intent-card { margin: 2rem 0 0; padding: clamp(1.15rem, 2.8vw, 1.6rem); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
   .post-intent-card h2 { font-family: var(--font-display); font-size: clamp(1.25rem, 2.3vw, 1.65rem); line-height: 1.12; letter-spacing: -0.035em; margin: 0; }
   .post-intent-card p { margin: 0.75rem 0 0; color: var(--ink-soft); font-size: 0.98rem; line-height: 1.62; }
   .post-audit-launcher { margin-top: 1.15rem; }
   .post-audit-launcher label { display: block; margin-bottom: 0.45rem; color: var(--muted); font: 650 0.72rem/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; }
   .post-audit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.65rem; align-items: stretch; }
-  .post-audit-row input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: var(--r-md); background: rgba(255,255,255,0.78); color: var(--ink); padding: 0 0.95rem; font: 500 0.95rem/1 var(--font-sans); outline: 0; }
-  .post-audit-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(150,74,43,0.14); }
+  .post-audit-row input { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); padding: 0 0.95rem; font: 500 0.95rem/1 var(--font-sans); }
+  .post-audit-row input:focus-visible { border-color: var(--ink); outline: 2px solid var(--ink); outline-offset: 2px; }
   .post-audit-row button.btn { border: 0; cursor: pointer; color: var(--bg); white-space: nowrap; }
   .post-intent-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.2rem; }
   .post-intent-actions .btn { min-height: 44px; }
   .post-intent-note { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; margin-top: 1.1rem; }
-  .post-intent-note span { display: block; padding: 0.72rem 0.78rem; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,0.52); color: var(--muted); font: 600 0.72rem/1.35 var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; }
+  .post-intent-note span { display: block; margin-top: 0.5rem; color: var(--ink-soft); font: 400 0.95rem/1.6 var(--font-sans); }
   @media (max-width: 620px) { .post-audit-row, .post-intent-actions { display: grid; grid-template-columns: 1fr; } .post-audit-row .btn, .post-intent-actions .btn { width: 100%; justify-content: center; } .post-intent-note { grid-template-columns: 1fr; } }
 </style>
   <script>(function(){try{var m=localStorage.getItem('lofts-theme');document.documentElement.setAttribute('data-theme',m==='dark'?'dark':'light');}catch(e){}})();</script>
@@ -238,10 +238,10 @@
       <span class="tag-pill">SEO</span>
     </div>
 
-    <h1 class="h-display" style="font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.08;">Site Audit Report Guide for Website Structure: What to Fix First</h1>
+    <h1 class="h-display" style="font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.08;">Website Structure Audit Report: What to Check and Fix First</h1>
 
     <div style="display: flex; align-items: center; gap: 1rem; margin-top: 2rem; padding: 1.25rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);">
-      <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700;">AK</div>
+      <div style="width: 44px; height: 44px; border-radius: 50%; background: var(--bg-soft); color: var(--ink); display: flex; align-items: center; justify-content: center; font-weight: 700;">AK</div>
       <div>
         <div style="font-weight: 600;">Adnan K.</div>
         <div style="font-size: 0.85rem; color: var(--muted);"><time datetime="2026-07-08">July 08, 2026</time> · 12 min read</div>
@@ -281,6 +281,7 @@
         <tr><td><strong>Weak page architecture</strong></td><td>Important pages, internal links, headings, or roles do not make a clear path through the site.</td><td><a href="/free-audit?source=structure-hub">Run the broader audit report</a></td></tr>
         <tr><td><strong>Insufficient proof</strong></td><td>The visible evidence, entity context, or answer structure does not support the page's claims.</td><td><a href="/tools/seo-aeo-checker.html?source=structure-hub">Check one page's observable signals</a></td></tr>
         <tr><td><strong>Conversion friction</strong></td><td>The offer is viable but the first screen, proof sequence, form, or CTA makes the next step harder than it should be.</td><td><a href="/services/landing-page-sprint.html?source=audit-conversion">Request a landing-page review</a></td></tr>
+        <tr><td><strong>Mobile store friction</strong></td><td>Shoppers struggle to load a product page, choose a variant, update the cart, or reach checkout.</td><td><a href="/services/shopify-development.html?source=structure-hub#mobile-review">Explore the Shopify mobile review</a></td></tr>
       </tbody>
     </table></div>
 
@@ -385,7 +386,7 @@
 
     <p>For service pages, proof might be case studies, process detail, screenshots, before-and-after explanations, or real examples of the checks being performed. For audit tools, proof comes from the clarity of the report itself: useful findings, readable categories, PDF download, broken-link scan, design analysis, technical snapshot, and a plain-English fix order.</p>
 
-    <p>GA4 already shows audit runs, completions, and downloads. That means the report experience is not just an SEO asset. It is part of the conversion path. The structure audit should treat it as a key page, not a side tool.</p>
+    <p>Measure audit starts, completions, downloads, enquiries, and confirmed meetings separately. Those steps show whether a useful report leads to a real conversation. Reconcile analytics with the CRM, and exclude internal tests before judging the conversion path.</p>
 
     <h2 id="review-schema-after-visible-content-is-f">Review schema after visible content is fixed</h2>
 
@@ -464,7 +465,7 @@
     <hr style="margin-top: 4rem;"/>
 
     <div style="display: grid; grid-template-columns: 64px 1fr; gap: 1.25rem; align-items: start; margin-top: 2rem;">
-      <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.4rem;">AK</div>
+      <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--bg-soft); color: var(--ink); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.4rem;">AK</div>
       <div>
         <h3 style="font-family: var(--font-display); font-size: 1.25rem; font-weight: 600; margin: 0; letter-spacing: -0.025em;">Adnan K.</h3>
         <p style="color: var(--muted); margin: 0.25rem 0 0.75rem; font-size: 0.92rem;">Senior Shopify &amp; WooCommerce engineer. Top Rated Plus on Upwork. high-volume delivery, 100% Job Success.</p>
