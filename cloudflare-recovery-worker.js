@@ -1,3 +1,5 @@
+import { SECURITY_HEADERS } from './api/_lib/security-headers.js';
+
 const HANDLERS = new Map([
   ["/api/audit", () => import("./api/audit.js")],
   ["/api/booking", () => import("./api/booking.js")],
@@ -72,14 +74,6 @@ const REDIRECTS = new Map([
   ["/blog/technical-audit-report-for-service-pages.html", "/services/technical-seo-audit.html"],
   ["/blog/local-service-website-audit-report.html", "/blog/on-site-audit-report-business-websites.html"],
 ]);
-
-const SECURITY_HEADERS = {
-  "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
-  "X-Content-Type-Options": "nosniff",
-  "X-Frame-Options": "SAMEORIGIN",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-};
 
 function redirect(url, destination, status = 308) {
   return Response.redirect(new URL(destination, url), status);

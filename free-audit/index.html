@@ -744,7 +744,7 @@ function renderResults(data) {
   const catDefs = [
     { key: 'technical', label: 'Technical', cls: 'cat-technical' },
     { key: 'seo',       label: 'SEO',        cls: 'cat-seo' },
-    { key: 'performance', label: 'Performance', cls: 'cat-perf' },
+    { key: 'performance', label: 'Page signals', cls: 'cat-perf' },
     { key: 'design',    label: 'Design',     cls: 'cat-design' },
     { key: 'trust',     label: 'Trust',      cls: 'cat-trust' },
   ];
@@ -760,7 +760,7 @@ function renderResults(data) {
 
   // Group checks by category
   const catOrder = ['design', 'trust', 'technical', 'seo', 'performance'];
-  const catLabels = { technical: 'Technical', seo: 'SEO', performance: 'Performance', design: 'Design', trust: 'Trust' };
+  const catLabels = { technical: 'Technical', seo: 'SEO', performance: 'Page signals', design: 'Design', trust: 'Trust' };
   const catBadgeClass = { technical: 'cat-technical', seo: 'cat-seo', performance: 'cat-perf', design: 'cat-design', trust: 'cat-trust' };
   const impactW = { critical: 4, high: 3, medium: 2, low: 1 };
 

@@ -27,6 +27,9 @@ test('the audit reads a Lofts page from the active Worker assets', async () => {
   assert.equal(audit.results.status.pass, true);
   assert.equal(audit.results.status.value, 'HTTP 200');
   assert.equal(audit.results.viewport.pass, true);
+  assert.equal(audit.results.secHeaders.pass, true);
+  assert.match(audit.results.secHeaders.value, /HSTS/);
+  assert.match(audit.report.summary, /does not measure Core Web Vitals/);
   assert.match(audit.results.title.value, /Shopify Development/);
 });
 

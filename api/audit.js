@@ -1,6 +1,8 @@
 // Vercel Function — Website Audit Tool (v3)
 // Client-ready report with technical, SEO, performance, design, trust, and broken-link checks.
 
+import { SECURITY_HEADERS } from './_lib/security-headers.js';
+
 const TIMEOUT_MS = 9000;
 const LINK_AUDIT_LIMIT = 24;
 const LINK_TIMEOUT_MS = 3200;
@@ -83,17 +85,17 @@ async function handleAuditRequest(req) {
   // ════════════════════════════════════════════
 
   results.https = {
-    pass: url.protocol === 'https:',
+    pass: finalUrl.startsWith('https://'),
     label: 'HTTPS / SSL certificate',
-    value: url.protocol === 'https:' ? 'Secure connection active' : 'Site is running on HTTP — no SSL',
+    value: finalUrl.startsWith('https://') ? 'Secure connection active' : 'Final page is served over HTTP',
     impact: 'critical', category: 'technical',
     fix: 'Install a free SSL certificate via your hosting provider (Let\'s Encrypt). Most hosts do this in one click.',
   };
 
   results.httpsRedirect = {
     pass: finalUrl.startsWith('https://'),
-    label: 'HTTP → HTTPS redirect',
-    value: finalUrl.startsWith('https://') ? 'All traffic forces HTTPS' : 'HTTP traffic is NOT redirected to HTTPS',
+    label: 'Final URL uses HTTPS',
+    value: finalUrl.startsWith('https://') ? 'Final URL is HTTPS; an HTTP redirect was not tested' : 'Final URL is HTTP',
     impact: 'high', category: 'technical',
     fix: 'Add a 301 redirect from http:// to https:// in your .htaccess or server config.',
   };
@@ -106,10 +108,11 @@ async function handleAuditRequest(req) {
     fix: 'Check your hosting — the page may be returning an error or be unreachable.',
   };
 
+  const missingSecurityHeaders = ['strict-transport-security', 'x-frame-options', 'x-content-type-options'].filter(name => !headers[name]);
   results.secHeaders = {
-    pass: !!(headers['strict-transport-security'] || headers['x-frame-options'] || headers['x-content-type-options']),
+    pass: missingSecurityHeaders.length === 0,
     label: 'Security headers (HSTS, X-Frame)',
-    value: headers['strict-transport-security'] ? 'HSTS + security headers active' : 'Missing security headers',
+    value: missingSecurityHeaders.length ? `Missing ${missingSecurityHeaders.join(', ')}` : 'HSTS, X-Frame-Options, and X-Content-Type-Options active',
     impact: 'medium', category: 'technical',
     fix: 'Add HSTS, X-Frame-Options, and X-Content-Type-Options headers in your server or CDN config.',
   };
@@ -598,7 +601,13 @@ async function fetchAuditUrl(target, options) {
     const assetUrl = new URL(url);
     assetUrl.pathname = pathname;
     response = await assets.fetch(new Request(assetUrl, options));
-    if (response.status !== 404) return response;
+    if (response.status !== 404) {
+      // The public Worker adds these after ASSETS.fetch; mirror that serving layer
+      // so auditing our own site does not report headers that visitors do receive.
+      const headers = new Headers(response.headers);
+      for (const [key, value] of Object.entries(SECURITY_HEADERS)) headers.set(key, value);
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
   }
   return response;
 }
@@ -690,7 +699,7 @@ function buildClientReport({ finalUrl, score, grade, checks, catScores, critical
   return {
     generatedAt: new Date().toISOString(),
     headline: `Audit report for ${new URL(finalUrl).hostname}`,
-    summary: `This page has a ${status}. The score is ${score}/100, with ${critical} critical and ${high} high-priority issue${high === 1 ? '' : 's'} to review first. The biggest opportunity is to turn the page from an online brochure into a clearer enquiry path.`,
+    summary: `This page has a ${status}. The score is ${score}/100, with ${critical} critical and ${high} high-priority issue${high === 1 ? '' : 's'} to review first. This automated scan checks page signals; it does not measure Core Web Vitals or real-user speed. The biggest opportunity is to turn the page from an online brochure into a clearer enquiry path.`,
     quickBrief: {
       title: '30-second client brief',
       why: failed.length
