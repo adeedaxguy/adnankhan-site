@@ -1,4 +1,5 @@
 const HANDLERS = new Map([
+  ["/api/integrations/service-events", () => import("./api/integrations/service-events.js")],
   ["/api/audit", () => import("./api/audit.js")],
   ["/api/booking", () => import("./api/booking.js")],
   ["/api/chat", () => import("./api/chat.js")],

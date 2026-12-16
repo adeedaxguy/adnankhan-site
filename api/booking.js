@@ -2,8 +2,16 @@ import { createBooking, getAvailableSlots } from './_lib/automation.js';
 
 export const config = { runtime: 'edge' };
 
+export function publicBookingResponse(body) {
+  if (!body?.booking) return body;
+  const booking = { ...body.booking };
+  delete booking.googleCalendarUrl;
+  delete booking.googleEventId;
+  return { ...body, booking };
+}
+
 function json(body, status = 200) {
-  return new Response(JSON.stringify(body), {
+  return new Response(JSON.stringify(publicBookingResponse(body)), {
     status,
     headers: { 'content-type': 'application/json', 'Cache-Control': 'no-store' },
   });

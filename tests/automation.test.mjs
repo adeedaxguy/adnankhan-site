@@ -240,7 +240,7 @@ test('booking slots are timezone-backed and one slot cannot be reserved twice', 
   const first = await automation.createBooking(token, { start: availability.slots[0], timezone: 'Europe/London' });
   assert.equal(first.booking.status, 'confirmed');
   assert.equal(first.booking.bookingTimezone, 'Europe/London');
-  assert.equal(first.booking.calendarStatus, 'invited');
+  assert.equal(first.booking.calendarStatus, 'private');
   assert.equal(first.booking.meetUrl, 'https://meet.google.com/abc-defg-hij');
   assert.equal((await automation.getAvailableSlots(token)).booking.id, first.booking.id);
   assert.equal(zohoEmails.length, 3);
@@ -343,10 +343,10 @@ test('connected Zoho and Google calendars filter busy times without duplicating 
   const result = await automation.createBooking(token, { start: availability.slots[0], timezone: 'America/New_York' });
   assert.equal(result.booking.status, 'confirmed');
   assert.equal(result.booking.meetUrl, 'https://meet.google.com/abc-defg-hij');
-  assert.equal(result.booking.calendarStatus, 'invited');
+  assert.equal(result.booking.calendarStatus, 'private');
   assert.equal(calendarEvents.length, 0);
   assert.equal(result.booking.googleEventId, googleCalendarEvents.at(-1).id);
-  assert.deepEqual(googleCalendarInvites.at(-1).attendees.map(item => item.email), ['calendar@prospect.co', 'hi@lofts.studio']);
+  assert.equal(googleCalendarInvites.length, 0);
   assert.equal(JSON.stringify(result.booking).includes('owner@lofts.studio'), false);
   assert.equal(googleCalendarEvents.at(-1).conferenceData.createRequest.conferenceSolutionKey.type, 'hangoutsMeet');
   assert.ok(zohoEmails.some(email => email.toAddress === 'calendar@prospect.co' && /confirmed/i.test(email.subject)));
@@ -396,8 +396,8 @@ test('Google booking remains available when Zoho Mail disconnects', async () => 
     assert.equal(result.booking.status, 'confirmed');
     assert.equal(result.booking.teamNotificationStatus, 'sent');
     assert.equal(result.booking.clientConfirmationStatus, 'needs-review');
-    assert.match(result.warning, /separate confirmation email could not be sent/i);
-    assert.deepEqual(googleCalendarInvites.at(-1).attendees.map(item => item.email), ['google-only@prospect.co', 'hi@lofts.studio']);
+    assert.match(result.warning, /branded confirmation email could not be sent/i);
+    assert.equal(googleCalendarInvites.length, 0);
   } finally {
     hash('agency:zoho-mail').set('lofts-studio', savedConnection);
     delete process.env.RESEND_API_KEY;
@@ -416,7 +416,7 @@ test('a failed customer confirmation remains visible on repeat booking checks', 
     const first = await automation.createBooking(token, { start: slots[0] });
     assert.equal(first.booking.status, 'confirmed');
     assert.equal(first.booking.clientConfirmationStatus, 'needs-review');
-    assert.match(first.warning, /separate confirmation email could not be sent/i);
+    assert.match(first.warning, /branded confirmation email could not be sent/i);
     const repeated = await automation.createBooking(token, { start: slots[1] });
     assert.equal(repeated.booking.id, first.booking.id);
     assert.equal(repeated.warning, first.warning);
@@ -464,7 +464,7 @@ test('booking confirms through Google when Zoho availability fails', async () =>
     assert.equal(availability.zohoCalendarConnected, false);
     const result = await automation.createBooking(token, { start: availability.slots[0] });
     assert.equal(result.booking.status, 'confirmed');
-    assert.equal(result.booking.calendarStatus, 'invited');
+    assert.equal(result.booking.calendarStatus, 'private');
     assert.equal(googleCalendarEvents.length, previousGoogleCount + 1);
     assert.equal(calendarEvents.length, previousZohoCount);
   } finally {
@@ -553,15 +553,15 @@ test('Google booking needs no Zoho event creation and still alerts the team', as
   const result = await automation.createBooking(token, { start: availability.slots[0] });
   failZohoEvent = false;
   assert.equal(result.booking.status, 'confirmed');
-  assert.equal(result.booking.calendarStatus, 'invited');
+  assert.equal(result.booking.calendarStatus, 'private');
   assert.equal(deletedGoogleEvents.length, beforeDeletes);
   assert.equal(calendarEvents.length, beforeZohoEvents);
   assert.ok(zohoEmails.some(email => email.toAddress === 'owner@lofts.studio' && email.subject === 'Call booked: Rollback Lead'));
-  assert.ok(zohoEmails.some(email => email.toAddress === 'owner@lofts.studio' && /Google invitations sent/.test(email.content)));
+  assert.ok(zohoEmails.some(email => email.toAddress === 'owner@lofts.studio' && /Private calendar reservation/.test(email.content)));
   assert.equal((await automation.getAvailableSlots(token)).booking.id, result.booking.id);
 });
 
-test('a delayed Google Meet link is retrieved before guests are invited', async () => {
+test('a delayed Google Meet link is retrieved for the branded confirmation', async () => {
   await automation.enrollLeadAutomation({
     _id: 'lead-delayed-meet', _projectId: 'lofts-studio', name: 'Delayed Lead',
     email: 'delayed@prospect.co', phone: '+1 202 555 0153',
@@ -573,50 +573,26 @@ test('a delayed Google Meet link is retrieved before guests are invited', async 
     const result = await automation.createBooking(token, { start: availability.slots[0] });
     assert.equal(result.booking.status, 'confirmed');
     assert.equal(result.booking.meetUrl, 'https://meet.google.com/abc-defg-hij');
-    assert.equal(googleCalendarInvites.at(-1).eventId, result.booking.googleEventId);
+    assert.equal(googleCalendarInvites.length, 0);
   } finally {
     delayGoogleMeet = false;
   }
 });
 
-test('a rejected Google invitation cancels the event and frees its slot', async () => {
-  await automation.enrollLeadAutomation({
-    _id: 'lead-invite-rejected', _projectId: 'lofts-studio', name: 'Rejected Lead',
-    email: 'rejected@prospect.co', phone: '+1 202 555 0154',
-  });
-  const token = await automation.signAutomationToken({ a: 'book', p: 'lofts-studio', l: 'lead-invite-rejected', exp: Date.now() + 30 * 86400000 });
-  const availability = await automation.getAvailableSlots(token);
-  const beforeDeletes = deletedGoogleEvents.length;
-  failGoogleInvite = true;
+test('new bookings never request invitations from the private organizer', async () => {
+  await automation.enrollLeadAutomation({ _id:'lead-private-organizer', _projectId:'lofts-studio', name:'Private Lead', email:'private@prospect.co', phone:'+1 202 555 0154' });
+  const token=await automation.signAutomationToken({a:'book',p:'lofts-studio',l:'lead-private-organizer',exp:Date.now()+60000});
+  const slots=await automation.getAvailableSlots(token);
+  failGoogleInvite=true;
   try {
-    await assert.rejects(automation.createBooking(token, { start: availability.slots[0] }), /could not send invitations/i);
-  } finally {
-    failGoogleInvite = false;
-  }
-  assert.equal(deletedGoogleEvents.length, beforeDeletes + 1);
-  assert.ok((await automation.getAvailableSlots(token)).slots.includes(availability.slots[0]));
-});
-
-test('a failed Google invitation never confirms a call and keeps an uncertain slot blocked', async () => {
-  await automation.enrollLeadAutomation({
-    _id: 'lead-partial', _projectId: 'lofts-studio', name: 'Partial Lead',
-    email: 'partial@prospect.co', phone: '+1 202 555 0152',
-  });
-  const token = await automation.signAutomationToken({ a: 'book', p: 'lofts-studio', l: 'lead-partial', exp: Date.now() + 30 * 86400000 });
-  const availability = await automation.getAvailableSlots(token);
-  failGoogleInvite = true;
-  failGoogleDelete = true;
-  const originalError = console.error;
-  console.error = () => {};
-  try {
-    await assert.rejects(automation.createBooking(token, { start: availability.slots[0] }), /could not send invitations/i);
-  } finally {
-    failGoogleInvite = false;
-    failGoogleDelete = false;
-    console.error = originalError;
-  }
-  assert.ok(!(await automation.getAvailableSlots(token)).slots.includes(availability.slots[0]));
-  assert.equal((await automation.getSequence('lofts-studio', 'lead-partial')).bookingId, undefined);
+    const result=await automation.createBooking(token,{start:slots.slots[0]});
+    assert.equal(result.booking.status,'confirmed');
+    assert.equal(googleCalendarInvites.length,0);
+    const message=zohoEmails.find(e=>e.toAddress==='private@prospect.co');
+    assert.ok(message); assert.match(message.content,/meet.google.com/);
+    assert.ok(!message.content.includes('owner@lofts.studio'));
+    assert.ok(!message.content.includes('invitation is'));
+  } finally { failGoogleInvite=false; }
 });
 
 test('changing the Google account invalidates the old calendar connection', async () => {

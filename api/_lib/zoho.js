@@ -366,7 +366,7 @@ async function zohoGet(projectId, path, query = {}) {
   return { payload, connection };
 }
 
-export async function listZohoInboxMessages(projectId, limit = 200) {
+export async function listZohoInboxMessages(projectId, limit = 200, start = 1) {
   const id = cleanProjectId(projectId);
   const connection = await getZohoConnection(id);
   if (Number(connection?.scopeVersion || 0) < 2) {
@@ -384,7 +384,7 @@ export async function listZohoInboxMessages(projectId, limit = 200) {
   const latest = await getZohoConnection(id);
   const messages = await zohoGet(id, `/api/accounts/${encodeURIComponent(latest.accountId)}/messages/view`, {
     folderId: inboxId,
-    start: 1,
+    start: Math.max(1, Math.floor(Number(start) || 1)),
     limit: Math.min(200, Math.max(1, Number(limit) || 200)),
     status: 'all',
     includeto: true,

@@ -263,16 +263,8 @@ export async function createGoogleCalendarEvent(booking) {
     if (!/^https:\/\/meet\.google\.com\//i.test(meetUrl || '')) {
       throw serviceError('meet_unavailable', 'Google Meet could not create a video link. Please choose the time again.');
     }
-    const attendees = [...new Set([booking.leadEmail, 'hi@lofts.studio'].map(emailAddress))]
-      .filter(email => EMAIL_PATTERN.test(email))
-      .map(email => ({ email }));
-    if (attendees.length < 2) throw serviceError('invalid_attendee', 'A client email is required for the calendar invitation.');
-    const invited = await calendarRequest(booking.projectId, `${eventPath}?sendUpdates=all`, {
-      method: 'PATCH',
-      body: JSON.stringify({ attendees, guestsCanInviteOthers: false, guestsCanModify: false, guestsCanSeeOtherGuests: false }),
-    });
-    if (invited.id !== id) throw serviceError('google_calendar_failed', 'Google Calendar did not confirm the invitations.');
-    return { id, htmlLink: invited.htmlLink || event.htmlLink || '', meetUrl, invited: true };
+    // Branded Zoho confirmation carries the Meet link; no personal-organizer invitation goes to clients.
+    return { id, htmlLink: event.htmlLink || '', meetUrl, invited: false };
   } catch (error) {
     try { await deleteGoogleCalendarEvent(booking.projectId, id); }
     catch (cleanupError) {
@@ -289,4 +281,18 @@ export async function deleteGoogleCalendarEvent(projectId, eventId) {
 
 export async function disconnectGoogleCalendar(projectId) {
   await kvCmd('HDEL', CONNECTION_KEY, projectKey(projectId));
+}
+
+export async function listBookingCalendarChanges(projectId, after) {
+  const items = [];
+  let pageToken = '';
+  for (let page = 0; page < 3; page++) {
+    const query = new URLSearchParams({ updatedMin: new Date(after).toISOString(), showDeleted: 'true', maxResults: '100' });
+    if (pageToken) query.set('pageToken', pageToken);
+    const result = await calendarRequest(projectId, `/calendars/primary/events?${query}`);
+    items.push(...(result.items || []));
+    pageToken = result.nextPageToken || '';
+    if (!pageToken) return { items, complete: true };
+  }
+  return { items, complete: false };
 }
