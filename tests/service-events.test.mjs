@@ -27,3 +27,10 @@ test('Service bridge denies unauthenticated access before mailbox reads',async()
   assert.equal((await handler(new Request('https://lofts.studio/api/integrations/service-events'))).status,401);
   assert.equal(await serviceEventsAuthorized(new Request('https://lofts.studio/api/integrations/service-events',{headers:{Authorization:'Bearer '+'a'.repeat(40)}})),true);
 });
+
+test('booking page and script promise the branded confirmation without changing other assets',async()=>{
+ const {bookingAssetResponse}=await import('../cloudflare-recovery-worker.js');
+ const r=await bookingAssetResponse(new Response('Email + calendar invite',{headers:{etag:'old'}}),'/book/');
+ assert.equal(await r.text(),'Branded email confirmation');assert.equal(r.headers.get('etag'),null);
+ const untouched=new Response('CSS');assert.equal(await bookingAssetResponse(untouched,'/assets/styles.css'),untouched);
+});

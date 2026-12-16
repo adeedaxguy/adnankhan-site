@@ -148,7 +148,7 @@ function showBookingConfirmation(booking, warning = '') {
   document.getElementById('booking-confirmed-title').textContent = requested ? 'Your time request is in.' : 'Your call is booked.';
   document.getElementById('booking-confirmed-note').textContent = warning || (requested
     ? 'We will confirm the time by email shortly. Reply there if anything changes.'
-    : 'Your confirmation and Google Calendar invitation are on their way. Reply to the email if anything changes.');
+    : 'Your confirmation email includes the meeting details. Use Add to calendar to save the time, or reply if anything changes.');
   document.getElementById('booking-calendar').hidden = requested;
   const meetLink = document.getElementById('booking-meet');
   meetLink.hidden = requested || !/^https:\/\/meet\.google\.com\//i.test(booking.meetUrl || '');
