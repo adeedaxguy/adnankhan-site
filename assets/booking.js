@@ -144,6 +144,7 @@ function showBookingConfirmation(booking, warning = '') {
   confirmed.hidden = false;
   document.getElementById('booking-date-nav').hidden = true;
   const requested = booking.status === 'requested';
+  const cancelled = booking.status === 'cancelled';
   document.getElementById('booking-confirmed-kicker').textContent = requested ? 'Request received' : 'Confirmed';
   document.getElementById('booking-confirmed-title').textContent = requested ? 'Your time request is in.' : 'Your call is booked.';
   document.getElementById('booking-confirmed-note').textContent = warning || (requested
@@ -153,6 +154,13 @@ function showBookingConfirmation(booking, warning = '') {
   const meetLink = document.getElementById('booking-meet');
   meetLink.hidden = requested || !/^https:\/\/meet\.google\.com\//i.test(booking.meetUrl || '');
   if (!meetLink.hidden) meetLink.href = booking.meetUrl;
+  if (cancelled) {
+    document.getElementById('booking-confirmed-kicker').textContent = 'Cancelled';
+    document.getElementById('booking-confirmed-title').textContent = 'This call was cancelled.';
+    document.getElementById('booking-confirmed-note').textContent = 'This reservation is no longer active. Reply to hi@lofts.studio to arrange another time.';
+    document.getElementById('booking-calendar').hidden = true;
+    meetLink.hidden = true;
+  }
   document.getElementById('booking-confirmed-time').textContent = formatSlot(booking.startAt, {
     weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   });

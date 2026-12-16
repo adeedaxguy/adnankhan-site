@@ -260,7 +260,15 @@ export async function bookingAssetResponse(response, pathname) {
   if (!['/book', '/book/', '/book/index.html', '/assets/booking.js'].includes(pathname)) return response;
   const content = (await response.text()).replaceAll('Email + calendar invite', 'Branded email confirmation')
     .replaceAll('Your confirmation and Google Calendar invitation are on their way. Reply to the email if anything changes.',
-      'Your confirmation email includes the meeting details. Use Add to calendar to save the time, or reply if anything changes.');
+      'Your confirmation email includes the meeting details. Use Add to calendar to save the time, or reply if anything changes.')
+    .replaceAll("if (!meetLink.hidden) meetLink.href = booking.meetUrl;", `if (!meetLink.hidden) meetLink.href = booking.meetUrl;
+  if (booking.status === 'cancelled') {
+    document.getElementById('booking-confirmed-kicker').textContent = 'Cancelled';
+    document.getElementById('booking-confirmed-title').textContent = 'This call was cancelled.';
+    document.getElementById('booking-confirmed-note').textContent = 'This reservation is no longer active. Reply to hi@lofts.studio to arrange another time.';
+    document.getElementById('booking-calendar').hidden = true;
+    meetLink.hidden = true;
+  }`);
   const headers = new Headers(response.headers);
   headers.delete('content-length'); headers.delete('etag'); headers.set('cache-control', 'no-store');
   return new Response(content, {status: response.status, headers});
