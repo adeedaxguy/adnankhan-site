@@ -1055,7 +1055,7 @@ export async function createBooking(token, input) {
   booking.googleEventId = googleEvent.id;
   booking.googleCalendarUrl = googleEvent.htmlLink;
   booking.meetUrl = googleEvent.meetUrl;
-  booking.calendarStatus = 'invited';
+  booking.calendarStatus = 'private';
   await kvCmd('HSET', BOOKING_KEY, bookingId, JSON.stringify(booking));
   context.sequence.status = 'booked';
   context.sequence.bookedAt = booking.createdAt;
@@ -1086,7 +1086,7 @@ export async function createBooking(token, input) {
   }
   booking.warning = booking.clientConfirmationStatus === 'sent'
     ? ''
-    : 'Your call and Google Calendar invitation are confirmed, but the separate confirmation email could not be sent. Please save the meeting details shown here.';
+    : 'Your call is reserved, but the branded confirmation email could not be sent. Please save the meeting details shown here.';
   try {
     await kvCmd('HSET', BOOKING_KEY, bookingId, JSON.stringify(booking));
   } catch {

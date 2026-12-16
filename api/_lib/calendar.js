@@ -62,8 +62,8 @@ export async function notifyBooking(booking, config = {}) {
   const leadTimezone = booking.bookingTimezone || booking.hostTimezone;
   const leadDate = new Intl.DateTimeFormat('en-US', { timeZone: leadTimezone, dateStyle: 'full', timeStyle: 'short' }).format(new Date(booking.startAt));
   const subject = `${booking.status === 'confirmed' ? 'Call booked' : 'Call requested'}: ${booking.leadName}`;
-  const calendarSummary = booking.calendarStatus === 'invited'
-    ? 'Google invitations sent to the client and hi@lofts.studio'
+  const calendarSummary = ['invited', 'private'].includes(booking.calendarStatus)
+    ? 'Private calendar reservation; branded client confirmation'
     : 'Calendar needs review';
   const lines = [
     subject,
@@ -125,7 +125,7 @@ export async function confirmBookingToLead(booking, config = {}) {
     `${booking.durationMinutes} minutes${booking.meetUrl ? ' on Google Meet' : ''}.`,
     booking.meetUrl ? `Join the call: ${booking.meetUrl}` : '',
     '',
-    confirmed ? 'A Google Calendar invitation is also on its way. We will use the time to discuss your enquiry and the clearest next step. Reply here if anything changes.' : 'Reply here if you need to change your requested time.',
+    confirmed ? 'Your Google Meet link is included above. We will use the time to discuss your enquiry and the clearest next step. Reply here if anything changes.' : 'Reply here if you need to change your requested time.',
     '',
     config.senderName || 'Adnan Khan',
     config.senderRole || 'Founder, Lofts Studio',
@@ -136,7 +136,7 @@ export async function confirmBookingToLead(booking, config = {}) {
     ${detailRows([['Date and time', `${date} (${timezone})`], ['Duration', `${booking.durationMinutes} minutes`], ['Format', booking.meetUrl ? 'Google Meet' : 'Video or phone']])}
     ${booking.meetUrl ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:4px 0 22px"><tr><td bgcolor="#171411" style="background:#171411"><a href="${escapeHtml(booking.meetUrl)}" style="display:inline-block;padding:14px 21px;color:#fbfaf7;font-family:Arial,sans-serif;font-size:14px;font-weight:700;text-decoration:none">Join Google Meet</a></td></tr></table>
       <p style="margin:0 0 21px;color:#4f4942;font-size:13px">Meeting link: <a href="${escapeHtml(booking.meetUrl)}" style="color:#843322;overflow-wrap:anywhere">${escapeHtml(booking.meetUrl)}</a></p>` : ''}
-    <p style="margin:0 0 20px;color:#4f4942">${confirmed ? 'A Google Calendar invitation is on its way as well. To change anything, simply reply to this email.' : 'To change your preferred time, simply reply to this email.'}</p>
+    <p style="margin:0 0 20px;color:#4f4942">${confirmed ? 'Your Google Meet link is included above. To change anything, simply reply to this email.' : 'To change your preferred time, simply reply to this email.'}</p>
     <p style="margin:0;padding-top:18px;border-top:1px solid #d7cec2"><strong>${escapeHtml(config.senderName || 'Adnan Khan')}</strong><br><span style="color:#4f4942;font-size:13px">${escapeHtml(config.senderRole || 'Founder, Lofts Studio')}</span></p>`);
   await sendZohoEmail(booking.projectId, { toAddress: booking.leadEmail, subject, content: text, htmlContent: html });
   return true;
