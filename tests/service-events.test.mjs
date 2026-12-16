@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import handler, { serviceEvents, serviceEventsAuthorized } from '../api/integrations/service-events.js';
+import handler, { serviceEvents, serviceEventsAuthorized, reconcileBookingCalendar } from '../api/integrations/service-events.js';
 import { publicBookingResponse } from '../api/booking.js';
 
 test('Lofts messages preserve stable identities and exclude sent mailbox copies', () => {
@@ -33,4 +33,26 @@ test('booking page and script promise the branded confirmation without changing 
  const r=await bookingAssetResponse(new Response('Email + calendar invite',{headers:{etag:'old'}}),'/book/');
  assert.equal(await r.text(),'Branded email confirmation');assert.equal(r.headers.get('etag'),null);
  const untouched=new Response('CSS');assert.equal(await bookingAssetResponse(untouched,'/assets/styles.css'),untouched);
+});
+
+test('calendar cancellation updates only its matching booking, clears Meet and releases its own slot atomically',async()=>{
+ const booking={id:'qa',projectId:'lofts-studio',googleEventId:'event',status:'confirmed',startAt:Date.parse('2026-12-20T03:00Z'),endAt:Date.parse('2026-12-20T03:30Z'),meetUrl:'https://meet.google.com/qa'};
+ const calls=[]; const command=async(...args)=>{calls.push(args);return args[0]==='HGET'?JSON.stringify(booking):1;};
+ await reconcileBookingCalendar([booking],[{id:'other',status:'cancelled',updated:'2026-12-16T03:00Z'},{id:'event',status:'cancelled',updated:'2026-12-16T03:00Z'}],command);
+ assert.equal(calls.length,2);const cas=calls[1];assert.equal(cas[0],'EVAL');assert.match(cas[1],/owner ~= ARGV\[1\]/);assert.match(cas[1],/== ARGV\[1\] then redis.call\('DEL'/);
+ const saved=JSON.parse(cas[8]);assert.equal(saved.status,'cancelled');assert.equal(saved.meetUrl,'');assert.equal(cas[4],'agency:booking-lock:2026-12-20T03:00:00.000Z');
+});
+
+test('calendar reschedule uses the new slot and a collision leaves sync incomplete',async()=>{
+ const booking={id:'qa',projectId:'lofts-studio',googleEventId:'event',status:'confirmed',startAt:Date.parse('2026-12-20T03:00Z'),endAt:Date.parse('2026-12-20T03:30Z')};
+ const change={id:'event',status:'confirmed',updated:'2026-12-16T03:00Z',start:{dateTime:'2026-12-20T04:00Z'},end:{dateTime:'2026-12-20T04:30Z'}};
+ const calls=[];await assert.rejects(reconcileBookingCalendar([booking],[change],async(...args)=>{calls.push(args);return args[0]==='HGET'?JSON.stringify(booking):-1;}),/conflicts/);
+ assert.equal(calls[1][5],'agency:booking-lock:2026-12-20T04:00:00.000Z');assert.equal(JSON.parse(calls[1][8]).startAt,Date.parse(change.start.dateTime));
+ let reads=0;await reconcileBookingCalendar([{...booking,calendarRevisionAt:Date.parse(change.updated)}],[change],async()=>{reads++;});assert.equal(reads,0);
+});
+
+test('cancelled booking assets hide joining and adding the old time to a calendar',async()=>{
+ const {bookingAssetResponse}=await import('../cloudflare-recovery-worker.js');
+ const r=await bookingAssetResponse(new Response('if (!meetLink.hidden) meetLink.href = booking.meetUrl;'),'/assets/booking.js');
+ const js=await r.text();assert.match(js,/This call was cancelled/);assert.match(js,/booking-calendar'\).hidden = true/);assert.match(js,/meetLink.hidden = true/);
 });
